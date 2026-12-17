@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<!--
+  Module 2: "Serverless Hello World".
+  No build step, no server: open this file straight in the browser (double-click it).
+  React and ReactDOM are loaded from a CDN as ES modules. React 19 no longer ships the old
+  UMD <script> builds the textbook uses, so we import from esm.sh instead. Same idea.
+-->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>StreakSync - Hello World</title>
+    <style>
+      body { background: #0d1117; color: #e6edf3; font-family: system-ui, sans-serif; display: grid; place-items: center; height: 100vh; margin: 0; }
+      .card { background: #161b22; border: 1px solid #30363d; border-radius: 12px; padding: 24px 32px; }
+      h1 { margin: 0 0 8px; color: #39d353; }
+    </style>
+  </head>
+  <body>
+    <div id="contents"></div>
+    <script type="module">
+      import React from 'https://esm.sh/react@19';
+      import { createRoot } from 'https://esm.sh/react-dom@19/client';
+
+      // No JSX here, because there is no Babel step: React.createElement(type, props, ...children)
+      const element = React.createElement(
+        'div',
+        { className: 'card' },
+        React.createElement('h1', null, 'Hello, StreakSync!'),
+        React.createElement('p', null, 'Rendered by React ' + React.version + ' with no server and no build.'),
+      );
+
+      createRoot(document.getElementById('contents')).render(element);
+    </script>
+  </body>
+</html>

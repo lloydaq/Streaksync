@@ -1,0 +1,86 @@
+### StreakSync API examples
+### Open this file in VS Code with the "REST Client" extension and press "Send Request".
+### Sign in with the demo login first, so the cookie is set for the requests below.
+
+@base = http://localhost:3000
+
+### Health check
+GET {{base}}/api/health
+
+### Demo login (needs ALLOW_DEMO_LOGIN=true and npm run db:init -- --seed)
+POST {{base}}/api/auth/demo
+Content-Type: application/json
+
+{ "who": "demo" }
+
+### Who am I
+GET {{base}}/api/me
+
+### List habits with today's state and streaks
+GET {{base}}/api/habits
+
+### Create a habit (201 Created + Location header)
+POST {{base}}/api/habits
+Content-Type: application/json
+
+{ "title": "Practice guitar", "icon": "music", "schedule": { "kind": "weekdays", "days": [1, 3, 5] } }
+
+### Validation error: every bad field comes back in error.fields
+POST {{base}}/api/habits
+Content-Type: application/json
+
+{ "title": "", "icon": "rocket" }
+
+### Tick a day (201 the first time, 200 after). Replace HABIT_ID and the date.
+PUT {{base}}/api/habits/HABIT_ID/checkins/2026-12-17
+
+### Untick a day (204)
+DELETE {{base}}/api/habits/HABIT_ID/checkins/2026-12-17
+
+### Archive a habit (204). History stays in the heatmap.
+DELETE {{base}}/api/habits/HABIT_ID
+
+### Download all check-ins as CSV (streamed)
+GET {{base}}/api/export/checkins.csv
+
+### GraphQL: About API
+POST {{base}}/graphql
+Content-Type: application/json
+
+{ "query": "{ about }" }
+
+### GraphQL: dashboard and heatmap with query variables
+POST {{base}}/graphql
+Content-Type: application/json
+
+{
+  "query": "query dash($year: Int!) { dashboard { today doneToday scheduledToday currentStreak longestStreak } heatmap(year: $year) { activeDays daysSoFar } }",
+  "variables": { "year": 2026 }
+}
+
+### GraphQL: custom scalar rejects a bad date
+POST {{base}}/graphql
+Content-Type: application/json
+
+{
+  "query": "mutation add($c: ChallengeInput!) { challengeAdd(challenge: $c) { id } }",
+  "variables": { "c": { "title": "Test", "startDate": "2026-13-01", "durationDays": 30, "habitTitle": "Run" } }
+}
+
+### GraphQL: field validation errors (all at once)
+POST {{base}}/graphql
+Content-Type: application/json
+
+{
+  "query": "mutation add($c: ChallengeInput!) { challengeAdd(challenge: $c) { id } }",
+  "variables": { "c": { "title": "x", "startDate": "2020-01-01", "durationDays": 3, "habitTitle": "" } }
+}
+
+### GraphQL: join with an invite code, then read the leaderboard
+POST {{base}}/graphql
+Content-Type: application/json
+
+{ "query": "mutation { challengeJoin(inviteCode: \"leetcode\") { title participants { user { login } progressDays } } }" }
+
+### Sign out (makes every old cookie invalid)
+POST {{base}}/api/auth/logout

@@ -1,0 +1,29 @@
+{
+  "name": "streaksync",
+  "version": "1.0.0",
+  "private": true,
+  "description": "StreakSync: a GitHub-style habit tracker with challenges (MERN, REST + GraphQL)",
+  "type": "module",
+  "workspaces": [
+    "client",
+    "server"
+  ],
+  "engines": {
+    "node": ">=22.12"
+  },
+  "scripts": {
+    "dev": "concurrently -n server,client -c green,cyan \"npm run dev -w server\" \"npm run dev -w client\"",
+    "db:init": "npm run db:init -w server --",
+    "try-stats": "npm run try-stats -w server",
+    "test": "npm test -w server",
+    "test:db": "npm run test:db -w server",
+    "build": "npm run build -w client",
+    "start": "npm start -w server"
+  },
+  "devDependencies": {
+    "concurrently": "^10.1.0"
+  },
+  "overrides": {
+    "@graphql-tools/utils": "^12.1.0"
+  }
+}

@@ -1,0 +1,99 @@
+# StreakSync GraphQL schema (Module 4). Read from disk with fs.readFileSync in index.js.
+# Strongly typed: every field has a type, and ! means it can never be null.
+
+"A calendar day in the user's time zone, written like 2026-12-17"
+scalar LocalDate
+"An instant in time, ISO 8601, like 2026-12-17T10:15:00.000Z"
+scalar DateTime
+
+enum ChallengeStatus { UPCOMING ACTIVE ENDED }
+
+type User {
+  id: ID!
+  login: String!
+  name: String
+  avatarUrl: String
+  timezone: String!
+  currentStreak: Int!
+  longestStreak: Int!
+  doneToday: Boolean!
+}
+
+type Dashboard {
+  today: LocalDate!
+  doneToday: Int!
+  scheduledToday: Int!
+  currentStreak: Int!
+  longestStreak: Int!
+}
+
+type HeatmapDay {
+  date: LocalDate!
+  completed: Int!
+  scheduled: Int!
+  "0 to 4, picks the green shade"
+  level: Int!
+  githubCount: Int!
+}
+
+type Heatmap {
+  year: Int!
+  "days with at least one habit done"
+  activeDays: Int!
+  "365 or 366 for a past year, or the days so far this year"
+  daysSoFar: Int!
+  days: [HeatmapDay!]!
+}
+
+type Participant {
+  user: User!
+  progressDays: Int!
+  doneToday: Boolean!
+}
+
+type Challenge {
+  id: ID!
+  title: String!
+  description: String
+  owner: User!
+  habitTitle: String!
+  startDate: LocalDate!
+  endDate: LocalDate!
+  durationDays: Int!
+  "worked out from the dates on every read, never stored"
+  status: ChallengeStatus!
+  daysLeft: Int!
+  participantCount: Int!
+  "sorted by progress: this is the leaderboard"
+  participants: [Participant!]!
+  isMember: Boolean!
+  myProgress: Int
+  "only returned to members"
+  inviteCode: String
+  createdAt: DateTime!
+}
+
+input ChallengeInput {
+  title: String!
+  description: String
+  startDate: LocalDate!
+  durationDays: Int!
+  habitTitle: String!
+  habitIcon: String
+}
+
+type Query {
+  "The textbook's About API"
+  about: String!
+  me: User!
+  dashboard: Dashboard!
+  heatmap(year: Int!, habitId: ID): Heatmap!
+  challengeList(status: ChallengeStatus, mine: Boolean = true): [Challenge!]!
+  challenge(id: ID!): Challenge
+}
+
+type Mutation {
+  setAboutMessage(message: String!): String
+  challengeAdd(challenge: ChallengeInput!): Challenge!
+  challengeJoin(inviteCode: String!): Challenge!
+}
