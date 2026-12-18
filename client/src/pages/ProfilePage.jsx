@@ -156,7 +156,10 @@ function Profile() {
         </div>
       </div>
       {p.isOwner ? (
-        p.publicProfile && <button onClick={copyLink} className="btn btn-primary"><Copy size={15} aria-hidden /> Copy link</button>
+        <div className="flex flex-wrap gap-2">
+          <Link to="/friends" className="btn btn-secondary"><UserPlus size={15} aria-hidden /> Find friends</Link>
+          {p.publicProfile && <button onClick={copyLink} className="btn btn-primary"><Copy size={15} aria-hidden /> Copy link</button>}
+        </div>
       ) : user ? (
         <FollowButton login={p.login} name={p.name} following={isFollowing} onChange={followChanged} />
       ) : (

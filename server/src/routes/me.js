@@ -11,5 +11,6 @@ meRouter.get('/', me.getMe);
 meRouter.patch('/', validate({ body: mePatch }), me.patchMe);
 meRouter.get('/badges', me.getBadges);
 meRouter.get('/following', social.myFollowing);
+meRouter.get('/suggestions', social.suggestions);
 meRouter.put('/following/:login', validate({ params: loginParams }), social.follow);
 meRouter.delete('/following/:login', validate({ params: loginParams }), social.unfollow);

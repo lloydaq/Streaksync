@@ -1,5 +1,5 @@
-// Talks to GitHub in exactly two places: the sign-in exchange and the contributions sync.
-// Scope is read:user only. StreakSync never reads code.
+// Talks to GitHub in exactly three places, all at sign-in: the token exchange, the contributions
+// sync and the list of people you follow there. Scope is read:user only. StreakSync never reads code.
 import { addDays, todayIn } from '../../../shared/dates.js';
 import { config } from '../config.js';
 import * as githubDaysRepo from '../repos/githubDays.js';
@@ -45,6 +45,26 @@ export async function fetchGithubUser(token) {
   });
   if (!res.ok) throw new Error(`GitHub /user failed: ${res.status}`);
   return res.json();
+}
+
+// Who the user follows on GitHub, for "You follow them on GitHub" friend suggestions.
+// Only the numeric ids are returned (and stored): a login can be renamed, an id never changes.
+// 5 pages of 100 is plenty for suggestions and keeps sign-in quick.
+const FOLLOWING_PAGE_SIZE = 100;
+const FOLLOWING_MAX_PAGES = 5;
+
+export async function fetchGithubFollowing(token) {
+  const ids = [];
+  for (let page = 1; page <= FOLLOWING_MAX_PAGES; page++) {
+    const res = await fetch(`https://api.github.com/user/following?per_page=${FOLLOWING_PAGE_SIZE}&page=${page}`, {
+      headers: { Authorization: `Bearer ${token}`, Accept: 'application/vnd.github+json', 'User-Agent': UA },
+    });
+    if (!res.ok) throw new Error(`GitHub /user/following failed: ${res.status}`);
+    const batch = await res.json();
+    ids.push(...batch.map((u) => u.id).filter(Number.isInteger));
+    if (batch.length < FOLLOWING_PAGE_SIZE) break; // a short page is the last one
+  }
+  return ids;
 }
 
 const CONTRIBUTIONS_QUERY = `

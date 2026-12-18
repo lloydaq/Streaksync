@@ -1,8 +1,9 @@
-// Following people: follow / unfollow, the follower lists, the Today "Following" card and search.
+// Following people: follow / unfollow, the follower lists, the Today "Following" card, search and suggestions.
 // The privacy rule everywhere: a user is visible to you if their profile is public, or it is you.
 import { findUserByLogin, searchPublicUsers } from '../repos/users.js';
 import * as followsRepo from '../repos/follows.js';
 import { userStreaks } from '../services/stats.js';
+import { suggestionsFor } from '../services/suggestions.js';
 import { HttpError } from '../errors.js';
 import { bus } from '../events/index.js';
 
@@ -103,4 +104,10 @@ export async function search(req, res) {
   const found = await searchPublicUsers(req.valid.query.q, req.user._id, SEARCH_LIMIT);
   const followed = await followsRepo.followedAmong(req.user._id, found.map((u) => u._id));
   res.json(found.map((u) => ({ ...card(u), isFollowing: followed.has(String(u._id)) })));
+}
+
+// GET /api/me/suggestions   "Find friends": up to 20 public people you don't follow yet, each with
+// the reason they were suggested (they follow you, GitHub, a shared challenge, people you follow).
+export async function suggestions(req, res) {
+  res.json(await suggestionsFor(req.user));
 }

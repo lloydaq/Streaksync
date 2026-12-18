@@ -48,7 +48,9 @@ export function createServer({ prod = false, port = 5199, distName = '.dist' } =
       execFileSync('npx', ['vite', 'build', '--outDir', dist, '--emptyOutDir', '--logLevel', 'error'], { cwd: clientDir, stdio: 'inherit' });
     }
     const viteArgs = prod ? ['vite', 'preview', '--outDir', dist] : ['vite'];
-    vite = spawn('npx', [...viteArgs, '--port', String(port), '--strictPort'], { cwd: clientDir, stdio: ['ignore', 'pipe', 'pipe'], detached: true });
+    // Each harness runs on its own port, so Vite's one-dev-server-per-project lock only gets in
+    // the way: a suite started right after another would find the previous server still exiting.
+    vite = spawn('npx', [...viteArgs, '--port', String(port), '--strictPort', '--bypass-lock'], { cwd: clientDir, stdio: ['ignore', 'pipe', 'pipe'], detached: true });
     let log = '';
     vite.stdout.on('data', (d) => (log += d));
     vite.stderr.on('data', (d) => (log += d));

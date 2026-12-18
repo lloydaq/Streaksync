@@ -3,7 +3,7 @@ import { config } from '../config.js';
 import { HttpError } from '../errors.js';
 import * as gh from '../services/github.js';
 import { setSessionCookie, clearSessionCookie } from '../services/session.js';
-import { upsertGithubUser, findUserByLogin, bumpTokenVersion } from '../repos/users.js';
+import { upsertGithubUser, findUserByLogin, bumpTokenVersion, setGithubFollowing } from '../repos/users.js';
 
 const STATE_COOKIE = 'oauth_state';
 const stateCookieOpts = { httpOnly: true, sameSite: 'lax', secure: config.isProd, signed: true, path: '/api/auth', maxAge: 10 * 60 * 1000 };
@@ -36,7 +36,8 @@ export async function githubCallback(req, res) {
     const ghUser = await gh.fetchGithubUser(token);
     const user = await upsertGithubUser(ghUser, config.defaultTimezone);
 
-    // Fetch a year of contributions now and throw the token away afterwards (it is never stored).
+    // Use the token for everything now and throw it away afterwards (it is never stored).
+    // Both steps are best-effort: a GitHub hiccup must never stop someone signing in.
     try {
       await gh.ensureGithubHabit(user);
       const days = await gh.fetchContributions(token, 365);
@@ -44,6 +45,11 @@ export async function githubCallback(req, res) {
       console.log(`[github] synced ${n} days for ${user.login}`);
     } catch (syncErr) {
       console.warn('[github] contribution sync failed, signing in anyway:', syncErr.message);
+    }
+    try {
+      await setGithubFollowing(user._id, await gh.fetchGithubFollowing(token));
+    } catch (followErr) {
+      console.warn('[github] could not read who they follow, signing in anyway:', followErr.message);
     }
 
     setSessionCookie(res, user);

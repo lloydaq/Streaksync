@@ -3,9 +3,12 @@
   "historyDays": 180,
   "users": [
     { "login": "demo", "name": "Demo Student", "timezone": "Asia/Kolkata", "publicProfile": true },
-    { "login": "demo-friend", "name": "Demo Friend", "timezone": "Asia/Kolkata", "publicProfile": true }
+    { "login": "demo-friend", "name": "Demo Friend", "timezone": "Asia/Kolkata", "publicProfile": true },
+    { "login": "priya-codes", "name": "Priya Sharma", "timezone": "Asia/Kolkata", "publicProfile": true },
+    { "login": "arjun-lifts", "name": "Arjun Mehta", "timezone": "Asia/Kolkata", "publicProfile": true },
+    { "login": "meera-reads", "name": "Meera Iyer", "timezone": "Asia/Kolkata", "publicProfile": true }
   ],
-  "follows": [["demo", "demo-friend"], ["demo-friend", "demo"]],
+  "follows": [["demo", "demo-friend"], ["demo-friend", "demo"], ["demo-friend", "priya-codes"], ["arjun-lifts", "demo"]],
   "habits": {
     "demo": [
       { "title": "LeetCode practice", "description": "45 minutes", "icon": "code", "schedule": { "kind": "daily", "days": [] }, "doneRate": 0.85, "perfectLastDays": 14 },
@@ -16,6 +19,18 @@
     "demo-friend": [
       { "title": "Morning run", "description": "2 km", "icon": "run", "schedule": { "kind": "daily", "days": [] }, "doneRate": 0.8, "perfectLastDays": 7 },
       { "title": "Sleep by 11", "description": "Better rest and focus", "icon": "moon", "schedule": { "kind": "daily", "days": [] }, "doneRate": 0.65, "perfectLastDays": 2 }
+    ],
+    "priya-codes": [
+      { "title": "Side project", "description": "One commit a day", "icon": "code", "schedule": { "kind": "daily", "days": [] }, "doneRate": 0.8, "perfectLastDays": 12 },
+      { "title": "Journal", "description": "Five lines before bed", "icon": "pen", "schedule": { "kind": "daily", "days": [] }, "doneRate": 0.6, "perfectLastDays": 4 }
+    ],
+    "arjun-lifts": [
+      { "title": "Gym", "description": "Push, pull, legs", "icon": "dumbbell", "schedule": { "kind": "weekdays", "days": [1, 2, 3, 4, 5, 6] }, "doneRate": 0.85, "perfectLastDays": 18 },
+      { "title": "Drink water", "description": "3 litres", "icon": "droplet", "schedule": { "kind": "daily", "days": [] }, "doneRate": 0.9, "perfectLastDays": 9 }
+    ],
+    "meera-reads": [
+      { "title": "Read 30 pages", "description": "Fiction counts", "icon": "book", "schedule": { "kind": "daily", "days": [] }, "doneRate": 0.75, "perfectLastDays": 6 },
+      { "title": "Guitar practice", "description": "20 minutes", "icon": "music", "schedule": { "kind": "daily", "days": [] }, "doneRate": 0.55, "perfectLastDays": 2 }
     ]
   },
   "github": { "for": "demo", "busyRate": 0.7, "maxPerDay": 9 },
@@ -27,6 +42,6 @@
     "startedDaysAgo": 11,
     "durationDays": 30,
     "ownerHabit": "LeetCode practice",
-    "friendDoneRate": 0.7
+    "members": [{ "login": "demo-friend", "doneRate": 0.7 }, { "login": "meera-reads", "doneRate": 0.75 }]
   }
 }

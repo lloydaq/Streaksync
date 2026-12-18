@@ -8,6 +8,11 @@ export const findByInviteCode = (inviteCode) => challenges().findOne({ inviteCod
 export const listForUser = (userId) =>
   challenges().find({ 'participants.userId': userId }).sort({ endDate: -1 }).toArray();
 
+// The challenges someone is in, newest end date first, with only what friend suggestions need.
+export const recentForUser = (userId, limit) =>
+  challenges().find({ 'participants.userId': userId }, { projection: { title: 1, endDate: 1, 'participants.userId': 1 } })
+    .sort({ endDate: -1 }).limit(limit).toArray();
+
 export const listAll = () => challenges().find({}).sort({ endDate: -1 }).limit(50).toArray();
 
 export async function insertChallenge(doc) {

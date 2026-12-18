@@ -71,3 +71,48 @@ export async function listVisible(side, userId, viewerId, limit) {
   const [r] = await follows().aggregate(listPipeline(side, userId, viewerId, limit)).toArray();
   return { users: r.users, hidden: r.hidden[0]?.n ?? 0 };
 }
+
+// ---------- Friend suggestions ----------
+// Who follows userId, newest first: the "Follows you" suggestions. Only the ids; the users are loaded once, later.
+export async function followerIds(userId, limit) {
+  const rows = await follows().find({ followeeId: userId }, { projection: { _id: 0, followerId: 1 } })
+    .sort({ createdAt: -1 }).limit(limit).toArray();
+  return rows.map((r) => r.followerId);
+}
+
+// Friends of friends in one aggregation: every follow made by someone the viewer follows (viaIds),
+// grouped by the person followed. n says how many of the viewer's people follow them, via says which.
+// The viewer and the people they already follow are dropped in the $match, before the $group.
+// The { followerId: 1, followeeId: 1 } index serves the $match.
+export function friendsOfFriendsPipeline(viewerId, viaIds, limit) {
+  return [
+    { $match: { followerId: { $in: viaIds }, followeeId: { $nin: [viewerId, ...viaIds] } } },
+    { $group: { _id: '$followeeId', n: { $sum: 1 }, via: { $push: '$followerId' } } },
+    { $sort: { n: -1, _id: 1 } },
+    { $limit: limit },
+  ];
+}
+
+export const friendsOfFriends = (viewerId, viaIds, limit) =>
+  follows().aggregate(friendsOfFriendsPipeline(viewerId, viaIds, limit)).toArray();
+
+// The most-followed public people, for padding out a short suggestion list. Counting needs a pass
+// over the follows, but the $lookup only keeps a public user's _id, and only `limit` rows come back.
+export function popularPipeline(excludeIds, limit) {
+  return [
+    { $match: { followeeId: { $nin: excludeIds } } },
+    { $group: { _id: '$followeeId', followers: { $sum: 1 } } },
+    {
+      $lookup: {
+        from: 'users', localField: '_id', foreignField: '_id', as: 'user',
+        pipeline: [{ $match: { publicProfile: true } }, { $project: { _id: 1 } }],
+      },
+    },
+    { $match: { 'user.0': { $exists: true } } }, // public and still exists
+    { $sort: { followers: -1, _id: 1 } },
+    { $limit: limit },
+    { $project: { followers: 1 } },
+  ];
+}
+
+export const popular = (excludeIds, limit) => follows().aggregate(popularPipeline(excludeIds, limit)).toArray();

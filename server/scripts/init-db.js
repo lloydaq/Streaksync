@@ -25,6 +25,7 @@ export const validators = {
       isDemo: { bsonType: 'bool' },
       publicProfile: { bsonType: 'bool' },
       lastGithubSyncAt: { bsonType: 'date' },
+      githubFollowing: { bsonType: 'array', items: { bsonType: 'number' } }, // GitHub ids they follow, for suggestions
       createdAt: { bsonType: 'date' },
       updatedAt: { bsonType: 'date' },
     },
@@ -110,6 +111,7 @@ export const indexes = {
   users: [
     { key: { githubId: 1 }, unique: true, partialFilterExpression: { githubId: { $exists: true } } },
     { key: { login: 1 }, unique: true },
+    { key: { githubFollowing: 1 } }, // multikey: "who follows this GitHub id?" for friend suggestions
   ],
   habits: [{ key: { userId: 1, archivedOn: 1, order: 1 } }],
   checkins: [
@@ -229,17 +231,21 @@ export async function seedDemo(db, { today: todayOverride } = {}) {
   }
   await db.collection('github_days').insertMany(ghDays);
 
-  // A running challenge with both demo users, so the leaderboard has two rows.
+  // A running challenge owned by demo, so the leaderboard has rows. Each member gets the challenge habit.
   const c = demo.challenge;
   const cStart = addDays(today, -c.startedDaysAgo);
-  const friendHabitId = new ObjectId();
   const challengeId = new ObjectId();
-  await db.collection('habits').insertOne({
-    _id: friendHabitId, userId: userIds['demo-friend'], title: c.habitTitle, description: `Challenge: ${c.title}`, icon: 'code', color: '#39d353',
-    type: 'manual', schedule: { kind: 'daily', days: [] }, startDate: cStart, archivedOn: null, order: 10, challengeId, createdAt: now,
-  });
-  for (let d = cStart; d < today; d = addDays(d, 1)) {
-    if (rand() < c.friendDoneRate) checkins.push({ habitId: friendHabitId, userId: userIds['demo-friend'], date: d, source: 'manual', createdAt: now });
+  const members = [];
+  for (const m of c.members) {
+    const habitId = new ObjectId();
+    members.push({ userId: userIds[m.login], habitId, joinedAt: now });
+    await db.collection('habits').insertOne({
+      _id: habitId, userId: userIds[m.login], title: c.habitTitle, description: `Challenge: ${c.title}`, icon: 'code', color: '#39d353',
+      type: 'manual', schedule: { kind: 'daily', days: [] }, startDate: cStart, archivedOn: null, order: 10, challengeId, createdAt: now,
+    });
+    for (let d = cStart; d < today; d = addDays(d, 1)) {
+      if (rand() < m.doneRate) checkins.push({ habitId, userId: userIds[m.login], date: d, source: 'manual', createdAt: now });
+    }
   }
   const ownerHabitId = habitIds[`demo:${c.ownerHabit}`];
   await db.collection('habits').updateOne({ _id: ownerHabitId }, { $set: { challengeId } });
@@ -247,10 +253,7 @@ export async function seedDemo(db, { today: todayOverride } = {}) {
     _id: challengeId, title: c.title, description: c.description, ownerId: userIds.demo,
     habitTemplate: { title: c.habitTitle, icon: 'code', schedule: { kind: 'daily', days: [] } },
     startDate: cStart, endDate: addDays(cStart, c.durationDays - 1), durationDays: c.durationDays, inviteCode: c.inviteCode, maxParticipants: 50,
-    participants: [
-      { userId: userIds.demo, habitId: ownerHabitId, joinedAt: now },
-      { userId: userIds['demo-friend'], habitId: friendHabitId, joinedAt: now },
-    ],
+    participants: [{ userId: userIds.demo, habitId: ownerHabitId, joinedAt: now }, ...members],
     createdAt: now,
   });
 

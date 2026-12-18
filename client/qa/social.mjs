@@ -44,35 +44,75 @@ try {
   await page.goto(`${base}/`);
   const card = main.locator('section', { has: page.getByRole('heading', { name: 'Following', exact: true }) });
   await card.waitFor();
-  await card.getByRole('link').first().waitFor();
+  await card.locator('li').first().waitFor();
   await card.scrollIntoViewIfNeeded();
   await sleep(300);
   await card.screenshot({ path: path.join(outDir, 'social-today-card.png') });
-  const names = await card.getByRole('link').allInnerTexts();
+  const names = await card.locator('li').getByRole('link').allInnerTexts();
   check(names.length === 3, 'Following card lists the 3 public people you follow', names.map((n) => n.split('\n')[0]).join(', '));
   check(/Riya/.test(names[0]), 'sorted by streak, longest first', names[0].split('\n')[0]);
   const meta = await card.locator('header').innerText();
   check(/2 of 3 done today/.test(meta), 'header counts who ticked today', meta.replace(/\s+/g, ' '));
 
   // ---- Find people ----
-  console.log('\n[find]');
-  await card.getByRole('button', { name: 'Find people to follow' }).click();
-  const dialog = page.getByRole('dialog');
-  await dialog.waitFor();
-  await dialog.getByRole('searchbox').fill('ka');
-  await dialog.getByRole('link', { name: /Karthik/ }).waitFor();
-  await shot('social-find.png');
-  const follow = dialog.getByRole('button', { name: 'Follow Karthik S' });
-  check(await follow.isVisible(), 'search finds Karthik with a Follow button');
-  await follow.click();
-  await dialog.getByRole('button', { name: 'Unfollow Karthik S' }).waitFor();
-  check(await dialog.getByRole('button', { name: 'Unfollow Karthik S' }).getAttribute('aria-pressed') === 'true', 'Follow flips to Following (aria-pressed)');
-  await dialog.getByRole('searchbox').fill('zzz');
-  await dialog.getByText(/Nobody with a public profile matches/).waitFor();
+  console.log('\n[friends page]');
+  await card.getByRole('link', { name: 'Find friends' }).click();
+  await page.waitForURL(`${base}/friends`);
+  const suggested = main.locator('section', { has: page.getByRole('heading', { name: 'Suggested for you' }) });
+  await suggested.getByRole('link').first().waitFor();
+  await sleep(500); // let the rows finish rising in
+  await shot('social-friends.png');
+  const reasons = await suggested.locator('li').allInnerTexts();
+  check(reasons.length >= 4, 'suggestions listed', `${reasons.length}`);
+  check(/Follows you/.test(reasons[0]), 'strongest reason first ("Follows you")', reasons[0].replace(/\s+/g, ' '));
+  check(reasons.some((r) => /You follow them on GitHub/.test(r)), 'GitHub reason shown');
+  check(reasons.some((r) => /In 30 days of LeetCode with you/.test(r)), 'challenge reason shown');
+  check(reasons.some((r) => /Followed by Riya Sharma and 1 other/.test(r)), 'mutual reason shown');
+
+  // Follow straight from a suggestion.
+  await suggested.getByRole('button', { name: 'Follow Sana Khan' }).click();
+  await suggested.getByRole('button', { name: 'Unfollow Sana Khan' }).waitFor();
+  check(/1 followed/.test(await suggested.locator('header').innerText()), 'header counts who you followed here');
+
+  // Dismiss folds the row away and it stays gone after a reload.
+  const rowsBefore = await suggested.locator('li').count();
+  await suggested.getByRole('button', { name: 'Hide Dev Patel from suggestions' }).click();
+  await page.waitForTimeout(120);
+  const midFold = await suggested.locator('li[data-leaving="true"]').count();
+  check(midFold === 1, 'dismissed row animates out (data-leaving)');
+  await suggested.getByRole('link', { name: /Dev Patel/ }).waitFor({ state: 'detached', timeout: 2000 });
+  check((await suggested.locator('li').count()) === rowsBefore - 1, 'dismissed row removed');
+  await page.reload();
+  await suggested.getByRole('link').first().waitFor();
+  check(!(await suggested.getByRole('link', { name: /Dev Patel/ }).count()), 'dismissal remembered after reload');
+
+  // Search replaces suggestions; clearing brings them back.
+  const searchBox = page.getByRole('searchbox', { name: 'Search by name or GitHub login' });
+  await page.keyboard.press('/');
+  check(await searchBox.evaluate((el) => el === document.activeElement), '"/" focuses search');
+  await searchBox.fill('ka');
+  const results = main.getByRole('region', { name: 'Search results' });
+  await results.getByRole('link', { name: /Karthik/ }).waitFor();
+  await shot('social-search.png');
+  await results.getByRole('button', { name: 'Follow Karthik S' }).click();
+  await results.getByRole('button', { name: 'Unfollow Karthik S' }).waitFor();
+  check(await results.getByRole('button', { name: 'Unfollow Karthik S' }).getAttribute('aria-pressed') === 'true', 'follow from search (aria-pressed)');
+  await searchBox.fill('zzz');
+  await results.getByText(/Nobody with a public profile matches/).waitFor();
   pass('no-match message');
-  await dialog.getByRole('button', { name: 'Close' }).click();
-  await card.getByRole('link', { name: /Karthik/ }).waitFor({ timeout: 3000 });
-  check(true, 'card refreshes after closing Find (Karthik now listed)');
+  await page.getByRole('button', { name: 'Clear search' }).click();
+  await suggested.getByRole('link').first().waitFor();
+  check(await searchBox.evaluate((el) => el.value === '' && el === document.activeElement), 'clear empties and keeps focus; suggestions return');
+
+  // Invite card.
+  const invite = main.locator('section', { has: page.getByRole('heading', { name: 'Invite friends' }) });
+  check(/\/u\/demo/.test(await invite.innerText()), 'invite card shows your profile link');
+
+  // Back on Today, the card picked up the people followed on the Friends page.
+  await page.goto(`${base}/`);
+  await card.getByRole('link', { name: /Karthik/ }).waitFor({ timeout: 4000 });
+  await card.getByRole('link', { name: /Sana Khan/ }).waitFor({ timeout: 4000 });
+  pass('Today card lists people followed from Find friends');
 
   // ---- A profile: follow button, counts, sheet ----
   console.log('\n[profile]');

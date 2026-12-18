@@ -119,6 +119,10 @@ export function buildMocks() {
     riya: { id: 'u-riya', login: 'riya', name: 'Riya Sharma', avatarUrl: null, currentStreak: 41, longestStreak: 41, doneToday: false, public: true },
     arjun: { id: 'u-arjun', login: 'arjun', name: 'Arjun Mehta', avatarUrl: null, currentStreak: 7, longestStreak: 19, doneToday: true, public: true },
     karthik: { id: 'u-karthik', login: 'karthik', name: 'Karthik S', avatarUrl: null, currentStreak: 3, longestStreak: 8, doneToday: false, public: true },
+    sana: { id: 'u-sana', login: 'sana', name: 'Sana Khan', avatarUrl: null, currentStreak: 15, longestStreak: 22, doneToday: true, public: true },
+    'meera-dev': { id: 'u-meera', login: 'meera-dev', name: 'Meera Iyer', avatarUrl: null, currentStreak: 64, longestStreak: 64, doneToday: true, public: true },
+    vikram: { id: 'u-vikram', login: 'vikram', name: 'Vikram Rao', avatarUrl: null, currentStreak: 9, longestStreak: 30, doneToday: false, public: true },
+    dev: { id: 'u-dev', login: 'dev', name: 'Dev Patel', avatarUrl: null, currentStreak: 120, longestStreak: 120, doneToday: true, public: true },
     hidden: { id: 'u-hidden', login: 'hidden', name: 'Private Person', avatarUrl: null, currentStreak: 2, longestStreak: 2, doneToday: false, public: false },
   };
   const iFollow = new Set(['demo-friend', 'riya', 'arjun']);
@@ -180,6 +184,19 @@ export function buildMocks() {
       if (!PEOPLE[l]?.public && method === 'PUT') return { status: 404, body: { error: { code: 'NOT_FOUND', message: 'This profile is private or does not exist' } } };
       if (method === 'PUT') iFollow.add(l); else iFollow.delete(l);
       return { status: 200, body: { following: method === 'PUT', followerCount: socialFor(l).followerCount } };
+    }
+    if (p === '/api/me/suggestions') {
+      const reasons = {
+        karthik: { kind: 'challenge', text: 'In 30 days of LeetCode with you' },
+        sana: { kind: 'follows-you', text: 'Follows you' },
+        'meera-dev': { kind: 'github', text: 'You follow them on GitHub' },
+        vikram: { kind: 'mutual', text: 'Followed by Riya Sharma and 1 other' },
+        dev: { kind: 'popular', text: 'Popular on StreakSync' },
+      };
+      const order = ['sana', 'meera-dev', 'karthik', 'vikram', 'dev'];
+      const list = order.filter((l) => PEOPLE[l]?.public && !iFollow.has(l))
+        .map((l) => card(PEOPLE[l], { currentStreak: PEOPLE[l].currentStreak, reason: reasons[l] }));
+      return { status: 200, body: list };
     }
     if (p === '/api/users/search') {
       const q = (new URLSearchParams(search).get('q') ?? '').toLowerCase();

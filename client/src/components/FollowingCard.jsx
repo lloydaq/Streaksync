@@ -1,11 +1,11 @@
 import { useState } from 'react';
+import { Link } from 'react-router';
 import { UserPlus } from 'lucide-react';
 import Card from './ui/Card.jsx';
 import { useApi } from '../hooks/useApi.js';
 import { useAuth } from '../context/AuthContext.jsx';
 import { ErrorMessage } from './ui/Feedback.jsx';
 import PeopleList, { PeopleListSkeleton } from './PeopleList.jsx';
-import FindPeopleModal from './FindPeopleModal.jsx';
 import FollowListModal from './FollowListModal.jsx';
 
 const SHOW = 5;
@@ -15,7 +15,6 @@ const SHOW = 5;
 export default function FollowingCard() {
   const { user } = useAuth();
   const following = useApi('/api/me/following');
-  const [finding, setFinding] = useState(false);
   const [all, setAll] = useState(false);
   // Someone unfollowed here stays in the list (with a Follow button, to undo) until the next refresh.
   const [overrides, setOverrides] = useState({});
@@ -29,9 +28,9 @@ export default function FollowingCard() {
 
   const done = people?.filter((p) => p.doneToday).length ?? 0;
   const findButton = (
-    <button onClick={() => setFinding(true)} className="btn btn-ghost -mr-2 h-9 px-3" aria-label="Find people to follow">
+    <Link to="/friends" className="btn btn-ghost -mr-2 h-9 px-3" aria-label="Find friends">
       <UserPlus size={16} aria-hidden /> Find
-    </button>
+    </Link>
   );
 
   return (
@@ -44,7 +43,7 @@ export default function FollowingCard() {
         <div className="rounded-2xl border border-dashed border-line px-5 py-6 text-center">
           <p className="font-medium">Streaks are better with friends</p>
           <p className="mt-1 text-sm text-muted">Follow people to see their streaks here, and who has ticked today.</p>
-          <button onClick={() => setFinding(true)} className="btn btn-primary mt-4"><UserPlus size={15} aria-hidden /> Find people</button>
+          <Link to="/friends" className="btn btn-primary mt-4"><UserPlus size={15} aria-hidden /> Find friends</Link>
         </div>
       ) : (
         <>
@@ -55,7 +54,6 @@ export default function FollowingCard() {
         </>
       )}
 
-      {finding && <FindPeopleModal onClose={() => { setFinding(false); refresh(); }} />}
       {all && (
         <FollowListModal
           login={user.login} name="You" tab="following" viewerSignedIn

@@ -32,6 +32,27 @@ export const bumpTokenVersion = (id) => users().updateOne({ _id: id }, { $inc: {
 
 export const setLastGithubSync = (id, at) => users().updateOne({ _id: id }, { $set: { lastGithubSyncAt: at } });
 
+// The numeric ids of the GitHub accounts someone follows, saved at sign-in for friend suggestions.
+// Never part of PUBLIC_USER: who you follow on GitHub stays on the server.
+export const setGithubFollowing = (id, githubIds) => users().updateOne({ _id: id }, { $set: { githubFollowing: githubIds } });
+
+// ---------- Friend suggestions ----------
+// Public users the viewer is linked to on GitHub, either way round: the viewer follows their
+// githubId, or their githubFollowing holds the viewer's githubId (the { githubFollowing: 1 }
+// multikey index serves that one). Only githubId comes back, to tell the two cases apart.
+export async function findGithubLinked(viewer, limit) {
+  const either = [];
+  if (viewer.githubFollowing?.length) either.push({ githubId: { $in: viewer.githubFollowing } });
+  if (typeof viewer.githubId === 'number') either.push({ githubFollowing: viewer.githubId });
+  if (!either.length) return []; // demo users have neither
+  return users().find({ publicProfile: true, _id: { $ne: viewer._id }, $or: either }, { projection: { githubId: 1 } })
+    .limit(limit).toArray();
+}
+
+// The card fields (plus the time zone, for their streak) of whichever of these ids are public.
+export const findPublicUsersByIds = (ids) =>
+  users().find({ _id: { $in: ids }, publicProfile: true }, { projection: { login: 1, name: 1, avatarUrl: 1, timezone: 1 } }).toArray();
+
 // User search (the "find people" box). Only public profiles, never the person searching.
 // q is typed by the user, so every regex metacharacter is escaped: "." must match a dot, not anything.
 export const escapeRegex = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
