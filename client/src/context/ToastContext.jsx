@@ -15,7 +15,7 @@ export function ToastProvider({ children }) {
   return (
     <ToastContext.Provider value={showToast}>
       {children}
-      <div className="fixed inset-x-4 bottom-20 z-50 flex flex-col items-center gap-2 sm:inset-x-auto sm:bottom-6 sm:right-6 sm:items-end" role="status" aria-live="polite">
+      <div className="fixed inset-x-4 bottom-[calc(max(env(safe-area-inset-bottom),8px)+5.5rem)] z-50 flex flex-col items-center gap-2 lg:inset-x-auto lg:bottom-6 lg:right-6 lg:items-end" role="status" aria-live="polite">
         {toasts.map((t) => (
           <div key={t.id} className="flex max-w-sm items-center gap-2.5 rounded-2xl bg-raised px-4 py-3 text-sm shadow-[0_12px_32px_rgba(0,0,0,0.5)]">
             {t.tone === 'success' && <Check size={16} className="shrink-0 text-accent" aria-hidden />}

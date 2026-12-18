@@ -8,6 +8,7 @@ import Logo from '../components/ui/Logo.jsx';
 import Modal from '../components/ui/Modal.jsx';
 import { useEveningReminder } from '../lib/reminder.js';
 import { isTyping } from '../lib/keys.js';
+import GlassTabBar from '../components/GlassTabBar.jsx';
 
 const navFor = (user) => [
   { to: '/', label: 'Today', icon: CalendarCheck, end: true },
@@ -16,6 +17,13 @@ const navFor = (user) => [
   { to: '/settings', label: 'Settings', icon: Settings },
   { to: '/about', label: 'About', icon: Info },
 ];
+
+// Which tab a path belongs to, or -1 for a screen that is not one of them.
+// A habit's page opens from Today, and a challenge's from Challenges, so they light those tabs.
+function activeTab(nav, pathname) {
+  if (pathname === '/' || pathname.startsWith('/habits/')) return 0;
+  return nav.findIndex((n, i) => i > 0 && (pathname === n.to || pathname.startsWith(`${n.to}/`)));
+}
 
 const SHORTCUTS = [
   ['N', 'New habit (on Today)'],
@@ -111,8 +119,6 @@ function Shell({ children }) {
 
   const sideLink = ({ isActive }) =>
     `flex h-9 items-center gap-3 rounded-xl px-3 text-sm font-medium transition-colors ${isActive ? 'bg-surface-2 text-fg' : 'text-nav hover:bg-surface hover:text-fg'}`;
-  const tabLink = ({ isActive }) =>
-    `relative flex flex-1 flex-col items-center gap-1 pb-2 pt-2.5 text-[11px] font-medium transition-colors ${isActive ? 'text-fg' : 'text-faint'}`;
 
   return (
     <div className="min-h-screen bg-bg text-fg">
@@ -145,7 +151,7 @@ function Shell({ children }) {
         </div>
       </aside>
 
-      {/* Phone and tablet: a slim top bar, and the screens in a bottom tab bar. */}
+      {/* Phone and tablet: a slim top bar. */}
       <header className="sticky top-0 z-30 border-b border-rule bg-bg pt-[env(safe-area-inset-top)] lg:hidden">
         <div className="flex h-14 items-center gap-3 px-4 md:px-6">
           <NavLink to="/" className="flex items-center gap-2 text-[15px] font-semibold" aria-label="StreakSync home">
@@ -159,23 +165,13 @@ function Shell({ children }) {
       </header>
 
       <main className="lg:pl-60">
-        <div key={location.pathname} className="page-enter mx-auto max-w-[1480px] px-4 pb-28 pt-6 md:px-6 md:pt-8 lg:px-8 lg:pb-12 2xl:px-12">
+        <div key={location.pathname} className="page-enter mx-auto max-w-[1480px] px-4 pb-[calc(env(safe-area-inset-bottom)+7.5rem)] pt-6 md:px-6 md:pt-8 lg:px-8 lg:pb-12 2xl:px-12">
           {children ?? <Outlet />}
         </div>
       </main>
 
-      <nav className="fixed inset-x-0 bottom-0 z-30 flex border-t border-rule bg-bg pb-[env(safe-area-inset-bottom)] lg:hidden" aria-label="Main">
-        {NAV.map(({ to, label, icon: Icon, end }) => (
-          <NavLink key={to} to={to} end={end} className={tabLink}>
-            {({ isActive }) => (
-              <>
-                <span className={`absolute top-0 h-0.5 w-8 rounded-full transition-colors ${isActive ? 'bg-fg' : 'bg-transparent'}`} aria-hidden />
-                <Icon size={21} aria-hidden /> {label}
-              </>
-            )}
-          </NavLink>
-        ))}
-      </nav>
+      {/* Phone and tablet: the screens in a floating glass tab bar. */}
+      <GlassTabBar items={NAV} activeIndex={activeTab(NAV, location.pathname)} />
 
       {help && (
         <Modal title="Keyboard shortcuts" onClose={() => setHelp(false)}>

@@ -5,3 +5,7 @@ dist/
 server/logs/
 .DS_Store
 coverage/
+
+# QA harness screenshots and builds (client/qa/tabbar.mjs)
+client/qa/out/
+client/qa/.dist/
