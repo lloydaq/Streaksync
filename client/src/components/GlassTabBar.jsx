@@ -20,10 +20,10 @@ const DRAG_SLOP = 6; // px of movement before a touch counts as a drag
 
 // Springs as (stiffness, damping) with unit mass. Follow: stiff and critically damped, so the lens
 // sticks to the finger without lag. Settle: a touch under-damped, so it lands with one soft wobble.
-const FOLLOW = { k: 900, c: 60 };
-const SETTLE = { k: 420, c: 30 };
-const PRESS_IN = { k: 520, c: 34 };
-const PRESS_OUT = { k: 300, c: 21 };
+const FOLLOW = { k: 1400, c: 75 };
+const SETTLE = { k: 640, c: 38 };
+const PRESS_IN = { k: 760, c: 41 };
+const PRESS_OUT = { k: 460, c: 27 };
 
 // Where the pill was when the bar last unmounted, as a fraction of its width. A public profile page
 // renders its own copy of the shell, so the bar remounts there; this lets the pill glide over
