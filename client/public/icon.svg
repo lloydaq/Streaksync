@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+<defs><filter id="glow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="60"/></filter></defs>
+<!-- StreakSync app icon: a flame (your streak) over a week of habit days, brightest at today.
+     Source for the PNG icons; iOS rounds the corners itself. -->
+<rect width="1024" height="1024" fill="#070707"/>
+<path d="M546 132 C566 252 706 322 706 514 C706 648 620 736 512 736 C404 736 318 648 318 526 C318 436 356 368 404 318 C400 384 420 426 460 446 C446 324 480 222 546 132 Z" fill="#26a641" opacity="0.45" filter="url(#glow)"/>
+<rect x="128.0" y="776" width="96" height="96" rx="24" fill="#0e4429"/><rect x="240.0" y="776" width="96" height="96" rx="24" fill="#0e4429"/><rect x="352.0" y="776" width="96" height="96" rx="24" fill="#006d32"/><rect x="464.0" y="776" width="96" height="96" rx="24" fill="#006d32"/><rect x="576.0" y="776" width="96" height="96" rx="24" fill="#26a641"/><rect x="688.0" y="776" width="96" height="96" rx="24" fill="#39d353"/><rect x="800.0" y="776" width="96" height="96" rx="24" fill="#a8f0b8"/>
+<path d="M546 132 C566 252 706 322 706 514 C706 648 620 736 512 736 C404 736 318 648 318 526 C318 436 356 368 404 318 C400 384 420 426 460 446 C446 324 480 222 546 132 Z" fill="#39d353"/>
+<path d="M522 418 C546 486 612 526 612 618 C612 676 568 708 512 708 C456 708 412 676 412 620 C412 556 466 518 522 418 Z" fill="#a8f0b8"/>
+</svg>

@@ -1,0 +1,14 @@
+{
+  "name": "StreakSync",
+  "short_name": "StreakSync",
+  "description": "Tick habits daily, keep streaks, and race friends through challenges.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#000000",
+  "theme_color": "#000000",
+  "icons": [
+    { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable" },
+    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ]
+}

@@ -146,7 +146,7 @@ function Shell({ children }) {
       </aside>
 
       {/* Phone and tablet: a slim top bar, and the screens in a bottom tab bar. */}
-      <header className="sticky top-0 z-30 border-b border-rule bg-bg lg:hidden">
+      <header className="sticky top-0 z-30 border-b border-rule bg-bg pt-[env(safe-area-inset-top)] lg:hidden">
         <div className="flex h-14 items-center gap-3 px-4 md:px-6">
           <NavLink to="/" className="flex items-center gap-2 text-[15px] font-semibold" aria-label="StreakSync home">
             <Logo /> StreakSync
