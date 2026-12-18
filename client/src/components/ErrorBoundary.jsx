@@ -1,6 +1,7 @@
 // The one class component (Module 2: React classes). React still needs a class for an error
 // boundary, because only classes have componentDidCatch / getDerivedStateFromError.
 import { Component } from 'react';
+import { dismissSplash } from '../lib/splash.js';
 
 export default class ErrorBoundary extends Component {
   constructor(props) {
@@ -14,6 +15,7 @@ export default class ErrorBoundary extends Component {
 
   componentDidCatch(error, info) {
     console.error('Something broke while rendering:', error, info.componentStack);
+    dismissSplash(); // never leave the splash covering the error
   }
 
   render() {

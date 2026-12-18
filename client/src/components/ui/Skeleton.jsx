@@ -1,7 +1,8 @@
 // Loading placeholders at the size of what will load, so nothing jumps when data arrives.
-// Flat grey that breathes gently; no shimmer.
+// Flat grey with a soft sheen passing over it (.skeleton in index.css).
 export function Skeleton({ className = '' }) {
-  return <span className={`block animate-pulse rounded-lg bg-surface-2 ${className}`} aria-hidden />;
+  const corner = /(^|\s)rounded-/.test(className) ? '' : 'rounded-lg';
+  return <span className={`skeleton block ${corner} ${className}`} aria-hidden />;
 }
 
 export function PanelSkeleton({ rows = 3, label = 'Loading' }) {

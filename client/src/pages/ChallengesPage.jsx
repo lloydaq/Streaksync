@@ -7,7 +7,9 @@ import { useQuery } from '../hooks/useQuery.js';
 import { graphQLFetch } from '../lib/graphQLFetch.js';
 import { todayIn, formatShort } from '@shared/dates.js';
 import ChallengeFormModal from '../components/ChallengeFormModal.jsx';
-import { Spinner, ErrorMessage, EmptyState, FieldError } from '../components/ui/Feedback.jsx';
+import { ErrorMessage, EmptyState, FieldError } from '../components/ui/Feedback.jsx';
+import { ChallengeListSkeleton } from '../components/PageSkeletons.jsx';
+import { Skeleton } from '../components/ui/Skeleton.jsx';
 
 // One query for every challenge you are in; the tabs filter it here, so each tab's count is
 // always computed from the same rows the list shows.
@@ -64,18 +66,18 @@ export default function ChallengesPage() {
 
   return (
     <div className="space-y-6">
-      <header className="flex flex-wrap items-end justify-between gap-4">
-        <div className="min-w-0">
+      <header className="flex flex-col items-start gap-4 sm:flex-row sm:items-end sm:justify-between">
+        <div className="min-w-0 sm:flex-1">
           <h1 className="text-xl font-semibold">Challenges</h1>
-          <p className="mt-1 text-sm text-muted">
+          <p className="mt-1 min-h-5 text-sm text-muted">
             {list.data
               ? all.length === 0
                 ? 'Race friends on one daily habit for 7 to 100 days.'
                 : `You're in ${all.length} ${all.length === 1 ? 'challenge' : 'challenges'}, ${active} active right now.`
-              : ' '}
+              : <span className="inline-block w-64 max-w-[80%] align-middle"><Skeleton className="h-3.5" /></span>}
           </p>
         </div>
-        <button onClick={() => setShowForm(true)} className="btn btn-primary">
+        <button onClick={() => setShowForm(true)} className="btn btn-primary shrink-0">
           <Plus size={16} aria-hidden /> New challenge
         </button>
       </header>
@@ -129,7 +131,7 @@ export default function ChallengesPage() {
         </div>
 
         {list.loading && !list.data ? (
-          <div className="panel"><Spinner label="Loading challenges" /></div>
+          <ChallengeListSkeleton />
         ) : list.error ? (
           <ErrorMessage error={list.error} onRetry={list.reload} />
         ) : rows.length === 0 ? (

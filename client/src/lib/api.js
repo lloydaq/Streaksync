@@ -1,5 +1,12 @@
+import { track } from './activity.js';
+
 // Fetch wrapper for the REST API. Throws an Error that carries status, code and per-field messages.
-export async function api(path, { method = 'GET', body } = {}) {
+// Every call counts towards the top progress line while it is in flight.
+export function api(path, options) {
+  return track(request(path, options));
+}
+
+async function request(path, { method = 'GET', body } = {}) {
   let res;
   try {
     res = await fetch(path, {

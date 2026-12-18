@@ -17,8 +17,65 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel="stylesheet" />
     <title>StreakSync</title>
+    <style>
+      /* Boot splash: painted with the HTML, before any JavaScript. The app removes it once it knows
+         who is signed in (src/lib/splash.js). The mark's squares light up one by one, like a
+         streak filling the heatmap. */
+      #boot-splash {
+        position: fixed; inset: 0; z-index: 100; display: grid; place-items: center;
+        background: #000; color: #fff;
+        font-family: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+        transition: opacity 280ms ease, visibility 0s linear 280ms;
+      }
+      #boot-splash.is-leaving { opacity: 0; visibility: hidden; pointer-events: none; }
+      #boot-splash .bs-stack { display: flex; flex-direction: column; align-items: center; gap: 18px; transform: translateY(-4vh); }
+      #boot-splash .bs-mark rect { fill: #1f1f1f; animation: bs-fill 1600ms cubic-bezier(0.3, 0.7, 0.3, 1) infinite; }
+      #boot-splash .bs-mark rect:nth-child(1) { --c: #0e4429; animation-delay: 0ms; }
+      #boot-splash .bs-mark rect:nth-child(2) { --c: #006d32; animation-delay: 90ms; }
+      #boot-splash .bs-mark rect:nth-child(3) { --c: #26a641; animation-delay: 180ms; }
+      #boot-splash .bs-mark rect:nth-child(4) { --c: #26a641; animation-delay: 270ms; }
+      #boot-splash .bs-mark rect:nth-child(5) { --c: #39d353; animation-delay: 360ms; }
+      #boot-splash .bs-mark rect:nth-child(6) { --c: #26a641; animation-delay: 450ms; }
+      #boot-splash .bs-mark rect:nth-child(7) { --c: #39d353; animation-delay: 540ms; }
+      @keyframes bs-fill {
+        0% { fill: #1f1f1f; }
+        22%, 70% { fill: var(--c); }
+        100% { fill: #1f1f1f; }
+      }
+      #boot-splash .bs-name { font-size: 17px; font-weight: 600; letter-spacing: -0.01em; animation: bs-in 500ms 120ms ease-out both; }
+      #boot-splash .bs-slow { position: absolute; bottom: calc(env(safe-area-inset-bottom) + 40px); left: 0; right: 0; text-align: center;
+        font-size: 13px; color: #949494; opacity: 0; transition: opacity 400ms ease; }
+      #boot-splash.is-slow .bs-slow { opacity: 1; }
+      #boot-splash .bs-slow button { margin-left: 6px; color: #fff; background: none; border: 0; font: inherit; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+      @keyframes bs-in { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+      @media (prefers-reduced-motion: reduce) {
+        #boot-splash .bs-mark rect { animation: none; fill: var(--c); }
+        #boot-splash .bs-name { animation: none; }
+        #boot-splash { transition: none; }
+      }
+    </style>
   </head>
   <body class="bg-bg text-fg">
+    <div id="boot-splash" role="status" aria-label="Loading StreakSync">
+      <div class="bs-stack">
+        <svg class="bs-mark" width="64" height="83" viewBox="6 3 20 26" aria-hidden="true">
+          <rect x="13" y="4" width="6" height="6" rx="1.5" />
+          <rect x="8" y="11" width="6" height="6" rx="1.5" />
+          <rect x="16" y="9" width="6" height="6" rx="1.5" />
+          <rect x="7" y="19" width="6" height="6" rx="1.5" />
+          <rect x="14" y="17" width="6" height="6" rx="1.5" />
+          <rect x="20" y="17" width="5" height="6" rx="1.5" />
+          <rect x="12" y="24" width="8" height="4" rx="1.5" />
+        </svg>
+        <span class="bs-name">StreakSync</span>
+      </div>
+      <p class="bs-slow">Taking longer than usual.<button type="button" onclick="location.reload()">Reload</button></p>
+    </div>
+    <script>
+      // If the app has not started after 10 seconds (bad network, server down), offer a reload.
+      setTimeout(function () { var s = document.getElementById('boot-splash'); if (s) s.classList.add('is-slow'); }, 10000);
+    </script>
+    <noscript><style>#boot-splash { display: none; }</style><p style="padding:24px;color:#fff">StreakSync needs JavaScript.</p></noscript>
     <div id="root"></div>
     <script type="module" src="/src/main.jsx"></script>
   </body>

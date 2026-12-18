@@ -8,17 +8,9 @@
 //   QA_URL=http://localhost:5173 node client/qa/tabbar.mjs   # reuse a running dev server
 //
 // Screenshots land in client/qa/out/. Exit code is non-zero on any failed check or page error.
-import { spawn } from 'node:child_process';
-import { mkdirSync } from 'node:fs';
 import path from 'node:path';
-import { createRequire } from 'node:module';
-import { fileURLToPath } from 'node:url';
-import { buildMocks, TZ } from './mocks.mjs';
-
-const here = path.dirname(fileURLToPath(import.meta.url));
-const clientDir = path.resolve(here, '..');
-const outDir = path.join(here, 'out');
-mkdirSync(outDir, { recursive: true });
+import { buildMocks } from './mocks.mjs';
+import { outDir, sleep, loadPlaywright, createResults, createServer, iphoneContextOptions, isApiUrl, fulfillFromMocks } from './lib.mjs';
 
 const args = new Set(process.argv.slice(2));
 const LEGACY = args.has('--legacy');
@@ -27,57 +19,15 @@ const SLOW = args.has('--slow');
 const PROD = args.has('--prod'); // production build + vite preview (no React StrictMode double effects)
 const PORT = 5199;
 
-// Playwright: local install if there is one, else the global one.
-async function loadPlaywright() {
-  try {
-    return await import('playwright');
-  } catch {
-    const { execSync } = await import('node:child_process');
-    const globalRoot = execSync('npm root -g').toString().trim();
-    return createRequire(path.join(globalRoot, 'noop.js'))('playwright');
-  }
-}
 const { chromium, devices } = await loadPlaywright();
 
 // ---------- results ----------
-const results = [];
-const pass = (name, info = '') => { results.push({ ok: true, name }); console.log(`  PASS  ${name}${info ? `  (${info})` : ''}`); };
-const fail = (name, info = '') => { results.push({ ok: false, name }); console.log(`  FAIL  ${name}${info ? `  (${info})` : ''}`); };
-const warn = (name, info = '') => { results.push({ ok: true, warn: true, name }); console.log(`  WARN  ${name}${info ? `  (${info})` : ''}`); };
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const { results, pass, fail, warn } = createResults();
 
 // ---------- dev server ----------
-let vite;
-async function startVite() {
-  if (process.env.QA_URL) return process.env.QA_URL.replace(/\/$/, '');
-  const url = `http://localhost:${PORT}`;
-  const dist = path.join(here, '.dist');
-  if (PROD) {
-    const { execFileSync } = await import('node:child_process');
-    execFileSync('npx', ['vite', 'build', '--outDir', dist, '--emptyOutDir', '--logLevel', 'error'], { cwd: clientDir, stdio: 'inherit' });
-  }
-  const viteArgs = PROD ? ['vite', 'preview', '--outDir', dist] : ['vite'];
-  vite = spawn('npx', [...viteArgs, '--port', String(PORT), '--strictPort'], { cwd: clientDir, stdio: ['ignore', 'pipe', 'pipe'], detached: true });
-  let log = '';
-  vite.stdout.on('data', (d) => (log += d));
-  vite.stderr.on('data', (d) => (log += d));
-  const deadline = Date.now() + 60_000;
-  while (Date.now() < deadline) {
-    if (vite.exitCode !== null) throw new Error(`vite exited early:\n${log}`);
-    try {
-      const r = await fetch(url);
-      if (r.ok) return url;
-    } catch { /* not up yet */ }
-    await sleep(300);
-  }
-  throw new Error(`vite did not start in 60s:\n${log}`);
-}
-function stopVite() {
-  if (!vite || vite.exitCode !== null) return;
-  try { process.kill(-vite.pid, 'SIGTERM'); } catch { vite.kill('SIGTERM'); }
-}
-process.on('exit', stopVite);
-process.on('SIGINT', () => { stopVite(); process.exit(130); });
+const server = createServer({ prod: PROD, port: PORT, distName: '.dist' });
+const startVite = server.start;
+const stopVite = server.stop;
 
 // ---------- main ----------
 const consoleErrors = [];
@@ -90,12 +40,7 @@ try {
   console.log(`dev server: ${base}`);
 
   browser = await chromium.launch({ headless: !HEADED, slowMo: SLOW ? 150 : 0 });
-  const device = devices['iPhone 15 Pro'] ?? { viewport: { width: 393, height: 659 }, deviceScaleFactor: 3, isMobile: true, hasTouch: true };
-  const { defaultBrowserType, ...deviceOpts } = device; // eslint-disable-line no-unused-vars
-  const context = await browser.newContext({
-    ...deviceOpts, hasTouch: true, isMobile: true, deviceScaleFactor: 3,
-    timezoneId: TZ, locale: 'en-US', colorScheme: 'dark', reducedMotion: 'no-preference',
-  });
+  const context = await browser.newContext(iphoneContextOptions(devices));
   const page = await context.newPage();
   const vw = page.viewportSize().width;
   const vh = page.viewportSize().height;
@@ -105,22 +50,7 @@ try {
 
   // ---- mocks ----
   const mocks = buildMocks();
-  await context.route((url) => url.pathname.startsWith('/api/') || url.pathname === '/graphql', async (route) => {
-    const req = route.request();
-    const u = new URL(req.url());
-    let body;
-    try { body = req.postDataJSON(); } catch { body = undefined; }
-    if (u.pathname === '/graphql') {
-      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(mocks.graphql(body?.query ?? '', body?.variables)) });
-    }
-    const r = mocks.rest(req.method(), u.pathname, u.search, body);
-    if (!r) {
-      unmocked.push(`${req.method()} ${u.pathname}`);
-      return route.fulfill({ status: 404, contentType: 'application/json', body: JSON.stringify({ error: { code: 'NOT_FOUND', message: 'not mocked' } }) });
-    }
-    if (r.status === 204) return route.fulfill({ status: 204, body: '' });
-    return route.fulfill({ status: r.status, contentType: 'application/json', body: JSON.stringify(r.body) });
-  });
+  await context.route(isApiUrl, (route) => fulfillFromMocks(route, mocks, unmocked));
 
   // ---- helpers ----
   const bar = page.locator('nav[aria-label="Main"]').filter({ visible: true }).first();

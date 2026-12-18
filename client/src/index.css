@@ -232,3 +232,28 @@ a, button, input, label { -webkit-tap-highlight-color: transparent; touch-action
     radial-gradient(40% 30% at 74% 96%, rgba(255, 255, 255, 0.12), rgba(255, 255, 255, 0) 70%);
   mix-blend-mode: screen;
 }
+
+/* Top progress line (components/TopLoader.jsx): shows while requests are in flight. */
+.top-loader {
+  position: fixed; left: 0; right: 0; top: 0; z-index: 60; height: calc(env(safe-area-inset-top) + 2px);
+  pointer-events: none; display: flex; align-items: flex-end;
+}
+.top-loader > span {
+  display: block; width: 100%; height: 2px; transform-origin: 0 50%;
+  background: linear-gradient(90deg, var(--color-heat-3), var(--color-accent));
+  box-shadow: 0 0 8px rgba(57, 211, 83, 0.55);
+  transition: transform 240ms ease-out, opacity 300ms ease 120ms;
+}
+.top-loader[data-leaving="true"] > span { transition: transform 180ms ease-out, opacity 240ms ease 160ms; }
+
+/* Skeleton sheen: a soft band of light that sweeps across each placeholder.
+   Reduced motion leaves them still (the global rule turns the animation off). */
+.skeleton {
+  background-color: var(--color-surface-2);
+  background-image: linear-gradient(100deg, rgba(255, 255, 255, 0) 30%, rgba(255, 255, 255, 0.05) 50%, rgba(255, 255, 255, 0) 70%);
+  background-size: 300% 100%; background-repeat: no-repeat;
+  animation: skeleton-sweep 1.8s ease-in-out infinite;
+}
+@keyframes skeleton-sweep { from { background-position: 100% 0; } to { background-position: 0 0; } }
+.heatmap-skeleton rect { fill: var(--color-heat-0); animation: heat-wave 2.2s ease-in-out infinite; }
+@keyframes heat-wave { 0%, 60%, 100% { fill: var(--color-heat-0); } 25% { fill: #2a2a2a; } }

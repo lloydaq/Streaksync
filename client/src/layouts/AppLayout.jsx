@@ -6,6 +6,7 @@ import { StatsProvider, useStats } from '../context/StatsContext.jsx';
 import Avatar from '../components/ui/Avatar.jsx';
 import Logo from '../components/ui/Logo.jsx';
 import Modal from '../components/ui/Modal.jsx';
+import { Skeleton } from '../components/ui/Skeleton.jsx';
 import { useEveningReminder } from '../lib/reminder.js';
 import { isTyping } from '../lib/keys.js';
 import GlassTabBar from '../components/GlassTabBar.jsx';
@@ -45,10 +46,14 @@ function StreakCard() {
           <Flame size={18} className={d?.currentStreak ? 'text-accent' : 'text-faint'} aria-hidden />
         </span>
         <div className="min-w-0">
-          <p className="num text-xl font-semibold leading-6">
-            {d ? d.currentStreak.toLocaleString('en') : '–'}
-            <span className="ml-1 text-sm font-normal text-faint">{d?.currentStreak === 1 ? 'day' : 'days'}</span>
-          </p>
+          {d ? (
+            <p className="num text-xl font-semibold leading-6">
+              {d.currentStreak.toLocaleString('en')}
+              <span className="ml-1 text-sm font-normal text-faint">{d.currentStreak === 1 ? 'day' : 'days'}</span>
+            </p>
+          ) : (
+            <span className="flex h-6 items-center"><Skeleton className="h-5 w-16" /></span>
+          )}
           <p className="text-xs text-faint">{d?.freezes ? `${d.freezes} ${d.freezes === 1 ? 'freeze' : 'freezes'} banked` : 'Current streak'}</p>
         </div>
       </div>
@@ -66,7 +71,7 @@ function StreakCard() {
 function StreakPill() {
   const { data } = useStats();
   const d = data?.dashboard;
-  if (!d) return null;
+  if (!d) return <span role="status" aria-label="Loading streak"><Skeleton className="h-8 w-14 rounded-full" /></span>;
   return (
     <span className="num flex h-8 items-center gap-1.5 rounded-full bg-surface px-3 text-sm" aria-label={`${d.currentStreak}-day streak`}>
       <Flame size={14} className={d.currentStreak ? 'text-accent' : 'text-faint'} aria-hidden /> {d.currentStreak}
