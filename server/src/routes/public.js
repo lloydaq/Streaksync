@@ -4,6 +4,7 @@ import { validate } from '../middleware/validate.js';
 import { loginParams, yearQuery } from '../validation/schemas.js';
 import { userFromRequest } from '../services/session.js';
 import * as me from '../controllers/me.js';
+import * as social from '../controllers/social.js';
 
 export const publicRouter = Router();
 
@@ -18,3 +19,5 @@ publicRouter.use(async (req, res, next) => {
 });
 
 publicRouter.get('/users/:login', validate({ params: loginParams, query: yearQuery }), me.getPublicProfile);
+publicRouter.get('/users/:login/followers', validate({ params: loginParams }), social.followers);
+publicRouter.get('/users/:login/following', validate({ params: loginParams }), social.following);

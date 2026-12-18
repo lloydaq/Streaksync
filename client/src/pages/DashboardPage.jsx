@@ -18,6 +18,7 @@ import WeekCard from '../components/WeekCard.jsx';
 import { TodayPanel, StreakPanel, NextBadgeCard, TodayPanelSkeleton } from '../components/TodayPanels.jsx';
 import { ErrorMessage } from '../components/ui/Feedback.jsx';
 import { PanelSkeleton, Skeleton } from '../components/ui/Skeleton.jsx';
+import FollowingCard from '../components/FollowingCard.jsx';
 
 const HEATMAP = `query heatmap($year: Int!) {
   heatmap(year: $year) { year activeDays daysSoFar frozenDays days { date completed scheduled level githubCount } }
@@ -173,6 +174,7 @@ export default function DashboardPage() {
   );
   const challengeBlock = stats.data ? <ActiveChallengeCard challenge={challenge} myId={user.id} /> : <PanelSkeleton rows={2} label="Loading challenge" />;
   const weekBlock = hm && year === thisYear ? <WeekCard days={hm.days} today={today} /> : null;
+  const followingBlock = <FollowingCard />;
   const badgeBlock = <NextBadgeCard badges={badges.data} profileHref={`/u/${user.login}`} />;
   const heatBlock = (
     <YearHeatmap
@@ -214,6 +216,7 @@ export default function DashboardPage() {
           <div className="space-y-5">
             {todayBlock}
             {streakBlock}
+            {followingBlock}
             {challengeBlock}
             {badgeBlock}
           </div>
@@ -224,7 +227,7 @@ export default function DashboardPage() {
           <div className="grid grid-cols-2 items-start gap-4">{todayBlock}{challengeBlock}</div>
           {habitsBlock}
           <div className="grid grid-cols-2 items-start gap-4">
-            {streakBlock}
+            <div className="space-y-4">{streakBlock}{followingBlock}</div>
             <div className="space-y-4">{weekBlock}{badgeBlock}</div>
           </div>
           {heatBlock}
@@ -234,6 +237,7 @@ export default function DashboardPage() {
         <div className="space-y-3">
           {todayBlock}
           {habitsBlock}
+          {followingBlock}
           {challengeBlock}
           {weekBlock}
           {streakBlock}

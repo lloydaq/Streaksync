@@ -62,6 +62,10 @@ export const mePatch = z
   .refine((o) => Object.keys(o).length > 0, { message: 'Nothing to change' });
 
 export const loginParams = z.object({ login: z.string().regex(/^[A-Za-z0-9-]{1,39}$/, 'Not a GitHub login') });
+// GET /api/users/search?q=   A GitHub login is at most 39 characters, so a longer q can never match one.
+export const userSearchQuery = z.object({
+  q: z.string('Type something to search for').trim().min(1, 'Type something to search for').max(39, 'Keep it under 40 characters'),
+});
 export const yearQuery = z.object({ year: z.coerce.number().int().min(2000).max(2100).optional() });
 
 export const demoLogin = z.strictObject({ who: z.enum(['demo', 'friend']).optional().default('demo') });

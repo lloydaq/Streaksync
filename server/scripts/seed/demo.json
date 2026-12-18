@@ -2,9 +2,10 @@
   "note": "Demo data for the viva. Read by scripts/init-db.js with fs. Dates are worked out relative to today.",
   "historyDays": 180,
   "users": [
-    { "login": "demo", "name": "Demo Student", "timezone": "Asia/Kolkata" },
-    { "login": "demo-friend", "name": "Demo Friend", "timezone": "Asia/Kolkata" }
+    { "login": "demo", "name": "Demo Student", "timezone": "Asia/Kolkata", "publicProfile": true },
+    { "login": "demo-friend", "name": "Demo Friend", "timezone": "Asia/Kolkata", "publicProfile": true }
   ],
+  "follows": [["demo", "demo-friend"], ["demo-friend", "demo"]],
   "habits": {
     "demo": [
       { "title": "LeetCode practice", "description": "45 minutes", "icon": "code", "schedule": { "kind": "daily", "days": [] }, "doneRate": 0.85, "perfectLastDays": 14 },

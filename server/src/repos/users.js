@@ -31,3 +31,23 @@ export const updateMe = (id, fields) =>
 export const bumpTokenVersion = (id) => users().updateOne({ _id: id }, { $inc: { tokenVersion: 1 } });
 
 export const setLastGithubSync = (id, at) => users().updateOne({ _id: id }, { $set: { lastGithubSyncAt: at } });
+
+// User search (the "find people" box). Only public profiles, never the person searching.
+// q is typed by the user, so every regex metacharacter is escaped: "." must match a dot, not anything.
+export const escapeRegex = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+export async function searchPublicUsers(q, excludeId, limit) {
+  const prefix = escapeRegex(q);
+  const base = { publicProfile: true, _id: { $ne: excludeId } };
+  const projection = { login: 1, name: 1, avatarUrl: 1 };
+  // Two queries so login matches come first: someone typing "ann" most likely means the login "ann...".
+  const byLogin = await users().find({ ...base, login: { $regex: `^${prefix}`, $options: 'i' } }, { projection })
+    .sort({ login: 1 }).limit(limit).toArray();
+  if (byLogin.length >= limit) return byLogin;
+  // Then names: the whole name starts with q, or any word in it does ("lee" finds "Ann Lee").
+  const byName = await users().find(
+    { ...base, _id: { $nin: [excludeId, ...byLogin.map((u) => u._id)] }, name: { $regex: `(^|\\s)${prefix}`, $options: 'i' } },
+    { projection },
+  ).sort({ login: 1 }).limit(limit - byLogin.length).toArray();
+  return [...byLogin, ...byName];
+}
