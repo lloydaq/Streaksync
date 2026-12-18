@@ -109,3 +109,16 @@ POST {{base}}/api/auth/logout
 ### Friend suggestions: up to 20 public people you don't follow, each with one reason
 ### (follows-you, github, challenge, mutual, popular). Streak included.
 GET {{base}}/api/me/suggestions
+
+### Notifications ("X followed you"), newest first, with the unread count.
+### Someone with a private profile comes back with actor: null.
+GET {{base}}/api/me/notifications
+
+### Just the unread count (the bell checks this every minute)
+GET {{base}}/api/me/notifications/unread-count
+
+### Mark seen everything up to upTo (the newest one you showed); without upTo, everything until now
+POST {{base}}/api/me/notifications/read
+Content-Type: application/json
+
+{ "upTo": "2026-12-18T10:00:00.000Z" }

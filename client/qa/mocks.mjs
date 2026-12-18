@@ -127,6 +127,27 @@ export function buildMocks() {
   };
   const iFollow = new Set(['demo-friend', 'riya', 'arjun']);
   const followsMe = new Set(['demo-friend', 'arjun', 'hidden']);
+  // Notifications, newest first: Sana followed a few minutes ago (new), the others were seen before.
+  const ago = (min) => new Date(Date.now() - min * 60_000).toISOString();
+  const notifications = [
+    { id: 'n-sana', login: 'sana', createdAt: ago(6), read: false },
+    { id: 'n-friend', login: 'demo-friend', createdAt: ago(2 * 1440), read: true },
+    { id: 'n-hidden', login: 'hidden', createdAt: ago(9 * 1440), read: true },
+  ];
+  const notificationBody = () => ({
+    unread: notifications.filter((n) => !n.read).length,
+    items: notifications.map((n) => {
+      const u = PEOPLE[n.login];
+      return {
+        id: n.id, type: 'follow', createdAt: n.createdAt, read: n.read,
+        actor: u.public ? card(u) : null, isFollowing: u.public && iFollow.has(n.login),
+      };
+    }),
+  });
+  // For QA: someone follows demo right now.
+  function pushFollow(login) {
+    notifications.unshift({ id: `n-${login}-${Date.now()}`, login, createdAt: new Date().toISOString(), read: false });
+  }
   const card = (u, extra = {}) => ({ id: u.id, login: u.login, name: u.name, avatarUrl: u.avatarUrl, ...extra });
   const followersOf = (login) => login === 'demo' ? [...followsMe] : login === 'demo-friend' ? ['demo', 'riya'] : ['demo-friend'];
   const followingOf = (login) => login === 'demo' ? [...iFollow] : login === 'demo-friend' ? ['demo'] : [];
@@ -185,6 +206,13 @@ export function buildMocks() {
       if (method === 'PUT') iFollow.add(l); else iFollow.delete(l);
       return { status: 200, body: { following: method === 'PUT', followerCount: socialFor(l).followerCount } };
     }
+    if (p === '/api/me/notifications') return { status: 200, body: notificationBody() };
+    if (p === '/api/me/notifications/unread-count') return { status: 200, body: { unread: notificationBody().unread } };
+    if (p === '/api/me/notifications/read' && method === 'POST') {
+      const upTo = body?.upTo ? new Date(body.upTo) : new Date();
+      for (const n of notifications) if (new Date(n.createdAt) <= upTo) n.read = true;
+      return { status: 200, body: { unread: notificationBody().unread } };
+    }
     if (p === '/api/me/suggestions') {
       const reasons = {
         karthik: { kind: 'challenge', text: 'In 30 days of LeetCode with you' },
@@ -234,5 +262,5 @@ export function buildMocks() {
     return { data };
   }
 
-  return { rest, graphql, today, ME };
+  return { rest, graphql, today, ME, pushFollow, notifications };
 }

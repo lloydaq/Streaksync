@@ -9,6 +9,7 @@
     { "login": "meera-reads", "name": "Meera Iyer", "timezone": "Asia/Kolkata", "publicProfile": true }
   ],
   "follows": [["demo", "demo-friend"], ["demo-friend", "demo"], ["demo-friend", "priya-codes"], ["arjun-lifts", "demo"]],
+  "unreadNotifications": [["arjun-lifts", "demo"]],
   "habits": {
     "demo": [
       { "title": "LeetCode practice", "description": "45 minutes", "icon": "code", "schedule": { "kind": "daily", "days": [] }, "doneRate": 0.85, "perfectLastDays": 14 },
