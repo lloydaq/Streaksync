@@ -113,6 +113,39 @@ export function buildMocks() {
     };
   }
 
+  // Social graph (follows). demo follows three people; two follow back; one has a private profile.
+  const PEOPLE = {
+    'demo-friend': { id: 'u-friend', login: 'demo-friend', name: 'Demo Friend', avatarUrl: null, currentStreak: 12, longestStreak: 30, doneToday: true, public: true },
+    riya: { id: 'u-riya', login: 'riya', name: 'Riya Sharma', avatarUrl: null, currentStreak: 41, longestStreak: 41, doneToday: false, public: true },
+    arjun: { id: 'u-arjun', login: 'arjun', name: 'Arjun Mehta', avatarUrl: null, currentStreak: 7, longestStreak: 19, doneToday: true, public: true },
+    karthik: { id: 'u-karthik', login: 'karthik', name: 'Karthik S', avatarUrl: null, currentStreak: 3, longestStreak: 8, doneToday: false, public: true },
+    sana: { id: 'u-sana', login: 'sana', name: 'Sana Khan', avatarUrl: null, currentStreak: 15, longestStreak: 22, doneToday: true, public: true },
+    'meera-dev': { id: 'u-meera', login: 'meera-dev', name: 'Meera Iyer', avatarUrl: null, currentStreak: 64, longestStreak: 64, doneToday: true, public: true },
+    vikram: { id: 'u-vikram', login: 'vikram', name: 'Vikram Rao', avatarUrl: null, currentStreak: 9, longestStreak: 30, doneToday: false, public: true },
+    dev: { id: 'u-dev', login: 'dev', name: 'Dev Patel', avatarUrl: null, currentStreak: 120, longestStreak: 120, doneToday: true, public: true },
+    hidden: { id: 'u-hidden', login: 'hidden', name: 'Private Person', avatarUrl: null, currentStreak: 2, longestStreak: 2, doneToday: false, public: false },
+  };
+  const iFollow = new Set(['demo-friend', 'riya', 'arjun']);
+  const followsMe = new Set(['demo-friend', 'arjun', 'hidden']);
+  const card = (u, extra = {}) => ({ id: u.id, login: u.login, name: u.name, avatarUrl: u.avatarUrl, ...extra });
+  const followersOf = (login) => login === 'demo' ? [...followsMe] : login === 'demo-friend' ? ['demo', 'riya'] : ['demo-friend'];
+  const followingOf = (login) => login === 'demo' ? [...iFollow] : login === 'demo-friend' ? ['demo'] : [];
+  function socialFor(login) {
+    if (login === 'demo') return { followerCount: followsMe.size, followingCount: iFollow.size, isFollowing: false, followsYou: false };
+    return { followerCount: followersOf(login).length + (iFollow.has(login) ? 1 : 0), followingCount: followingOf(login).length, isFollowing: iFollow.has(login), followsYou: followsMe.has(login) };
+  }
+  function listOf(logins) {
+    const users = [];
+    let hidden = 0;
+    for (const l of logins) {
+      if (l === 'demo') { users.push(card({ ...ME, id: ME.id }, { currentStreak: 23, isFollowing: false, isYou: true })); continue; }
+      const u = PEOPLE[l];
+      if (!u?.public) { hidden += 1; continue; }
+      users.push(card(u, { currentStreak: u.currentStreak, isFollowing: iFollow.has(l), isYou: false }));
+    }
+    return { users, hidden };
+  }
+
   // REST: returns { status, body } or null when unknown.
   function rest(method, pathname, search, body) {
     const p = pathname;
@@ -138,8 +171,48 @@ export function buildMocks() {
       const weekdays = Array.from({ length: 7 }, (_, day) => ({ day, scheduled: 25, done: 18 + (day % 5) }));
       return { status: 200, body: { ...h, totalDone: 142, completionRate: 0.82, weekdays } };
     }
+    if (p === '/api/me/following' && method === 'GET') {
+      const list = [...iFollow].map((l) => PEOPLE[l]).filter((u) => u.public)
+        .map((u) => card(u, { currentStreak: u.currentStreak, longestStreak: u.longestStreak, doneToday: u.doneToday, followsYou: followsMe.has(u.login) }))
+        .sort((a, b) => b.currentStreak - a.currentStreak || a.login.localeCompare(b.login));
+      return { status: 200, body: list };
+    }
+    m = p.match(/^\/api\/me\/following\/([^/]+)$/);
+    if (m) {
+      const l = decodeURIComponent(m[1]);
+      if (l === 'demo') return { status: 400, body: { error: { code: 'CANNOT_FOLLOW_SELF', message: 'You cannot follow yourself' } } };
+      if (!PEOPLE[l]?.public && method === 'PUT') return { status: 404, body: { error: { code: 'NOT_FOUND', message: 'This profile is private or does not exist' } } };
+      if (method === 'PUT') iFollow.add(l); else iFollow.delete(l);
+      return { status: 200, body: { following: method === 'PUT', followerCount: socialFor(l).followerCount } };
+    }
+    if (p === '/api/me/suggestions') {
+      const reasons = {
+        karthik: { kind: 'challenge', text: 'In 30 days of LeetCode with you' },
+        sana: { kind: 'follows-you', text: 'Follows you' },
+        'meera-dev': { kind: 'github', text: 'You follow them on GitHub' },
+        vikram: { kind: 'mutual', text: 'Followed by Riya Sharma and 1 other' },
+        dev: { kind: 'popular', text: 'Popular on StreakSync' },
+      };
+      const order = ['sana', 'meera-dev', 'karthik', 'vikram', 'dev'];
+      const list = order.filter((l) => PEOPLE[l]?.public && !iFollow.has(l))
+        .map((l) => card(PEOPLE[l], { currentStreak: PEOPLE[l].currentStreak, reason: reasons[l] }));
+      return { status: 200, body: list };
+    }
+    if (p === '/api/users/search') {
+      const q = (new URLSearchParams(search).get('q') ?? '').toLowerCase();
+      const hits = Object.values(PEOPLE).filter((u) => u.public && (u.login.startsWith(q) || u.name.toLowerCase().split(/\s+/).some((w) => w.startsWith(q))));
+      return { status: 200, body: hits.map((u) => card(u, { isFollowing: iFollow.has(u.login) })) };
+    }
+    m = p.match(/^\/api\/public\/users\/([^/]+)\/(followers|following)$/);
+    if (m) {
+      const l = decodeURIComponent(m[1]);
+      return { status: 200, body: listOf(m[2] === 'followers' ? (l === 'demo' ? [...followsMe] : followersOf(l).concat(iFollow.has(l) ? ['demo'] : [])) : followingOf(l)) };
+    }
     m = p.match(/^\/api\/public\/users\/([^/]+)$/);
-    if (m) return { status: 200, body: profile(decodeURIComponent(m[1]), Number(new URLSearchParams(search).get('year')) || null) };
+    if (m) {
+      const l = decodeURIComponent(m[1]);
+      return { status: 200, body: { ...profile(l, Number(new URLSearchParams(search).get('year')) || null), ...socialFor(l), name: PEOPLE[l]?.name ?? (l === 'demo' ? ME.name : l) } };
+    }
     return null;
   }
 

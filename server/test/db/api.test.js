@@ -5,6 +5,7 @@ import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import fs from 'node:fs';
 import { MongoMemoryServer } from 'mongodb-memory-server-core';
 import request from 'supertest';
+import { ObjectId } from 'mongodb';
 
 let mongod, db, app, stats, initDb, dates, closeDb, activityLogPath;
 let demoAgent, friendAgent;
@@ -75,12 +76,12 @@ describe('aggregations', () => {
   it('leaderboard pipeline returns every participant, best first, with correct counts', async () => {
     const ch = await db.collection('challenges').findOne({ inviteCode: 'LEETCODE' });
     const board = await stats.leaderboard(ch._id);
-    expect(board).toHaveLength(2);
+    expect(board.map((r) => r.user.login).sort()).toEqual(['demo', 'demo-friend', 'meera-reads']);
     expect(board[0].progressDays).toBeGreaterThanOrEqual(board[1].progressDays);
+    expect(board[1].progressDays).toBeGreaterThanOrEqual(board[2].progressDays);
     for (const row of board) {
       const n = await db.collection('checkins').countDocuments({ habitId: row.habitId, date: { $gte: ch.startDate, $lte: ch.endDate } });
       expect(row.progressDays).toBe(n);
-      expect(row.user.login).toMatch(/^demo/);
     }
   });
 });
@@ -220,9 +221,13 @@ describe('habit details, editing, order, weekly goals and profiles', () => {
     expect(r.body[0].earned).toBe(true);
   });
 
-  it('a profile is private until its owner makes it public', async () => {
-    await request(app).get('/api/public/users/demo').expect(404);
-    await request(app).get('/api/public/users/nobody-here').expect(404);
+  it('a private profile is a 404 for others, the same as an unknown login', async () => {
+    // The seed makes both demo profiles public (for the follow lists), so start by turning it off.
+    const off = await demoAgent.patch('/api/me').send({ publicProfile: false }).expect(200);
+    expect(off.body.publicProfile).toBe(false);
+    const hidden = await request(app).get('/api/public/users/demo').expect(404);
+    const unknown = await request(app).get('/api/public/users/nobody-here').expect(404);
+    expect(hidden.body).toEqual(unknown.body);
     const own = await demoAgent.get('/api/public/users/demo').expect(200);
     expect(own.body).toMatchObject({ isOwner: true, publicProfile: false });
     const on = await demoAgent.patch('/api/me').send({ publicProfile: true }).expect(200);
@@ -231,8 +236,305 @@ describe('habit details, editing, order, weekly goals and profiles', () => {
     expect(pub.body.isOwner).toBe(false);
     expect(Object.keys(pub.body.days[0])).toEqual(['date', 'level']); // no habit names or counts
     expect(pub.body).not.toHaveProperty('timezone');
-    await demoAgent.patch('/api/me').send({ publicProfile: false }).expect(200);
-    await request(app).get('/api/public/users/demo').expect(404);
+  });
+});
+
+describe('follows', () => {
+  const profile = (agent, login) => agent.get(`/api/public/users/${login}`).expect(200).then((r) => r.body);
+  // A third, private user that nobody can see, plus helpers to flip someone's profile.
+  let secret;
+  const setPublic = (login, publicProfile) => db.collection('users').updateOne({ login }, { $set: { publicProfile } });
+
+  beforeAll(async () => {
+    const now = new Date();
+    const r = await db.collection('users').insertOne({
+      login: 'secret-sam', name: 'Sam Secret', timezone: 'UTC', tokenVersion: 0, isDemo: true, publicProfile: false, createdAt: now,
+    });
+    secret = r.insertedId;
+  });
+
+  // The seed also has three more public people for friend suggestions: demo-friend follows priya-codes
+  // and arjun-lifts follows demo, so demo has 2 followers and demo-friend follows 2 people.
+  it('the seed has both demo users public and following each other', async () => {
+    expect(await db.collection('users').countDocuments({ login: { $in: ['demo', 'demo-friend'] }, publicProfile: true })).toBe(2);
+    const [demo, friend] = await Promise.all(['demo', 'demo-friend'].map((login) => db.collection('users').findOne({ login })));
+    expect(await db.collection('follows').countDocuments({ followerId: { $in: [demo._id, friend._id] }, followeeId: { $in: [demo._id, friend._id] } })).toBe(2);
+    expect(await db.collection('follows').countDocuments({})).toBe(4);
+    const idx = await db.collection('follows').indexes();
+    expect(idx.some((i) => i.unique && i.key.followerId === 1 && i.key.followeeId === 1)).toBe(true);
+    await expect(db.collection('follows').insertOne({ followerId: 'x' })).rejects.toMatchObject({ code: 121 });
+  });
+
+  it('a profile has follow counts and flags from both sides', async () => {
+    const seenByFriend = await profile(friendAgent, 'demo');
+    expect(seenByFriend).toMatchObject({ followerCount: 2, followingCount: 1, isFollowing: true, followsYou: true, isOwner: false });
+    const anon = await profile(request(app), 'demo');
+    expect(anon).toMatchObject({ followerCount: 2, followingCount: 1, isFollowing: false, followsYou: false });
+    const own = await profile(demoAgent, 'demo');
+    expect(own).toMatchObject({ isOwner: true, isFollowing: false, followsYou: false });
+
+    // demo stops following the friend: the flags flip on each side.
+    const r = await demoAgent.delete('/api/me/following/demo-friend').expect(200);
+    expect(r.body).toEqual({ following: false, followerCount: 0 });
+    expect(await profile(friendAgent, 'demo')).toMatchObject({ isFollowing: true, followsYou: false, followingCount: 0 });
+    expect(await profile(demoAgent, 'demo-friend')).toMatchObject({ isFollowing: false, followsYou: true, followerCount: 0 });
+  });
+
+  it('following is idempotent, and unfollowing twice is fine too', async () => {
+    const a = await demoAgent.put('/api/me/following/demo-friend').expect(200);
+    const b = await demoAgent.put('/api/me/following/demo-friend').expect(200);
+    expect(a.body).toEqual({ following: true, followerCount: 1 });
+    expect(b.body).toEqual(a.body);
+    const user = await db.collection('users').findOne({ login: 'demo' });
+    expect(await db.collection('follows').countDocuments({ followerId: user._id })).toBe(1);
+    // Two at once on a fresh pair: one upserts, the other may lose the race on the unique index; neither is a 500.
+    await demoAgent.delete('/api/me/following/demo-friend').expect(200);
+    const both = await Promise.all([1, 2].map(() => demoAgent.put('/api/me/following/demo-friend')));
+    expect(both.map((x) => x.status)).toEqual([200, 200]);
+    expect(await db.collection('follows').countDocuments({ followerId: user._id })).toBe(1);
+    await friendAgent.delete('/api/me/following/demo').expect(200);
+    await friendAgent.delete('/api/me/following/demo').expect(200);
+    await friendAgent.put('/api/me/following/demo').expect(200);
+  });
+
+  it('logs follows to the activity log', async () => {
+    await new Promise((r) => setTimeout(r, 200));
+    expect(fs.readFileSync(activityLogPath, 'utf8')).toContain('demo followed demo-friend');
+  });
+
+  it('you cannot follow yourself', async () => {
+    const r = await demoAgent.put('/api/me/following/demo').expect(400);
+    expect(r.body.error.code).toBe('CANNOT_FOLLOW_SELF');
+  });
+
+  it('a private user looks exactly like an unknown login', async () => {
+    const priv = await demoAgent.put('/api/me/following/secret-sam').expect(404);
+    const unknown = await demoAgent.put('/api/me/following/nobody-here').expect(404);
+    expect(priv.body).toEqual(unknown.body);
+    expect(priv.body.error.code).toBe('NOT_FOUND');
+    // Unfollowing someone private you never followed must not give them away either.
+    const privDel = await demoAgent.delete('/api/me/following/secret-sam').expect(404);
+    const unknownDel = await demoAgent.delete('/api/me/following/nobody-here').expect(404);
+    expect(privDel.body).toEqual(unknownDel.body);
+    for (const list of ['followers', 'following']) {
+      const a = await demoAgent.get(`/api/public/users/secret-sam/${list}`).expect(404);
+      const b = await demoAgent.get(`/api/public/users/nobody-here/${list}`).expect(404);
+      expect(a.body).toEqual(b.body);
+    }
+  });
+
+  it('you can unfollow someone who has gone private since', async () => {
+    await setPublic('demo-friend', false);
+    const r = await demoAgent.delete('/api/me/following/demo-friend').expect(200);
+    expect(r.body).toEqual({ following: false, followerCount: 0 });
+    await demoAgent.put('/api/me/following/demo-friend').expect(404); // and cannot follow back while private
+    await setPublic('demo-friend', true);
+    await demoAgent.put('/api/me/following/demo-friend').expect(200);
+  });
+
+  it('follower lists hide private people and say how many', async () => {
+    await db.collection('follows').insertOne({ followerId: secret, followeeId: (await db.collection('users').findOne({ login: 'demo' }))._id, createdAt: new Date() });
+    const anon = await request(app).get('/api/public/users/demo/followers').expect(200);
+    expect(anon.body.hidden).toBe(1);
+    expect(anon.body.users.map((u) => u.login)).toEqual(['demo-friend', 'arjun-lifts']); // newest follow first
+    expect(anon.body.users[0]).toEqual({
+      id: expect.any(String), login: 'demo-friend', name: 'Demo Friend', avatarUrl: null,
+      currentStreak: expect.any(Number), isFollowing: false, isYou: false,
+    });
+    expect((await profile(request(app), 'demo')).followerCount).toBe(3); // counts include everyone
+
+    const mine = await demoAgent.get('/api/public/users/demo/followers').expect(200);
+    expect(mine.body.users[0]).toMatchObject({ login: 'demo-friend', isFollowing: true, isYou: false });
+
+    // In the friend's following list, demo sees themself (isYou) even while private.
+    await setPublic('demo', false);
+    const fr = await demoAgent.get('/api/public/users/demo-friend/following').expect(200);
+    expect(fr.body).toMatchObject({ hidden: 0, users: [{ login: 'demo', isYou: true, isFollowing: false }, { login: 'priya-codes', isYou: false }] });
+    const frAnon = await request(app).get('/api/public/users/demo-friend/following').expect(200);
+    expect(frAnon.body).toMatchObject({ users: [{ login: 'priya-codes' }], hidden: 1 });
+    await setPublic('demo', true);
+  });
+
+  it('GET /api/me/following lists public people with streaks, best first', async () => {
+    const r = await demoAgent.get('/api/me/following').expect(200);
+    expect(r.body).toEqual([{
+      id: expect.any(String), login: 'demo-friend', name: 'Demo Friend', avatarUrl: null,
+      currentStreak: expect.any(Number), longestStreak: expect.any(Number), doneToday: expect.any(Boolean), followsYou: true,
+    }]);
+    // Follow the private user directly in the database: they still never show up on the card.
+    const demo = await db.collection('users').findOne({ login: 'demo' });
+    await db.collection('follows').insertOne({ followerId: demo._id, followeeId: secret, createdAt: new Date() });
+    expect((await demoAgent.get('/api/me/following').expect(200)).body.map((u) => u.login)).toEqual(['demo-friend']);
+    await setPublic('secret-sam', true);
+    const both = (await demoAgent.get('/api/me/following').expect(200)).body;
+    expect(both.map((u) => u.login)).toEqual(['demo-friend', 'secret-sam']); // streak first: Sam has none
+    expect(both[1]).toMatchObject({ currentStreak: 0, followsYou: true });
+    await setPublic('secret-sam', false);
+  });
+
+  it('search matches login and name prefixes, escapes regex, skips you and private people', async () => {
+    const r = await demoAgent.get('/api/users/search?q=DEMO').expect(200);
+    expect(r.body).toEqual([{ id: expect.any(String), login: 'demo-friend', name: 'Demo Friend', avatarUrl: null, isFollowing: true }]);
+    expect((await demoAgent.get('/api/users/search?q=friend').expect(200)).body.map((u) => u.login)).toEqual(['demo-friend']); // word in name
+    expect((await demoAgent.get('/api/users/search?q=riend').expect(200)).body).toEqual([]); // not a prefix
+    expect((await demoAgent.get('/api/users/search?q=.*').expect(200)).body).toEqual([]);
+    expect((await demoAgent.get('/api/users/search?q=' + encodeURIComponent('(')).expect(200)).body).toEqual([]);
+    expect((await demoAgent.get('/api/users/search?q=sam').expect(200)).body).toEqual([]); // private
+    await setPublic('secret-sam', true);
+    expect((await demoAgent.get('/api/users/search?q=sam').expect(200)).body.map((u) => u.login)).toEqual(['secret-sam']);
+    await setPublic('secret-sam', false);
+    await demoAgent.get('/api/users/search?q=').expect(400);
+    await demoAgent.get('/api/users/search?q=%20%20').expect(400);
+    await demoAgent.get(`/api/users/search?q=${'a'.repeat(40)}`).expect(400);
+    await demoAgent.get('/api/users/search').expect(400);
+  });
+
+  it('the signed-in routes need a session', async () => {
+    await request(app).get('/api/me/following').expect(401);
+    await request(app).put('/api/me/following/demo').expect(401);
+    await request(app).delete('/api/me/following/demo').expect(401);
+    await request(app).get('/api/users/search?q=demo').expect(401);
+  });
+
+});
+
+describe('suggestions', () => {
+  // People made just for these tests, each set up for one reason. All isDemo, so the demo cleanup
+  // at the end removes them too; afterAll also takes them out so the later tests see the seed again.
+  const ids = {};
+  let demo, friend, laterChallengeId, suggestionsFor, mutualText;
+  const person = (login, extra = {}) => ({ login, name: null, timezone: 'UTC', tokenVersion: 0, isDemo: true, publicProfile: true, createdAt: new Date(), ...extra });
+  const followDoc = (from, to, createdAt = new Date()) => ({ followerId: from, followeeId: to, createdAt });
+  const get = (agent = demoAgent) => agent.get('/api/me/suggestions').expect(200).then((r) => r.body);
+
+  beforeAll(async () => {
+    ({ suggestionsFor, mutualText } = await import('../../src/services/suggestions.js'));
+    [demo, friend] = await Promise.all(['demo', 'demo-friend'].map((login) => db.collection('users').findOne({ login })));
+    const people = [
+      person('dup'), // follows demo, is followed by demo-friend and shares a challenge: "Follows you" wins
+      person('hidden-hal', { publicProfile: false }), // follows demo, but private
+      person('pal', { name: 'Pal Person' }), // someone else demo follows (most recently)
+      person('fof-two'), // followed by demo-friend and pal
+      person('gh-follows-you', { githubId: 9001, githubFollowing: [7001] }),
+      person('gh-you-follow', { githubId: 9002 }),
+      person('gh-both', { githubId: 9004, githubFollowing: [7001, 1] }),
+      person('gh-private', { githubId: 9005, githubFollowing: [7001], publicProfile: false }),
+      person('aaron-challenger'), // in the newer challenge, no streak
+      person('loner-lou'),
+    ];
+    const r = await db.collection('users').insertMany(people);
+    people.forEach((p, i) => { ids[p.login] = r.insertedIds[i]; });
+    // demo signed in with GitHub: id 7001, follows 9002 and 9004 there (and 9005, who is private).
+    await db.collection('users').updateOne({ _id: demo._id }, { $set: { githubId: 7001, githubFollowing: [9002, 9004, 9005] } });
+    const t = Date.now();
+    await db.collection('follows').insertMany([
+      followDoc(ids.dup, demo._id),
+      followDoc(ids['hidden-hal'], demo._id),
+      followDoc(friend._id, ids.dup),
+      followDoc(demo._id, ids.pal, new Date(t + 1000)), // newest, so pal is the name in "Followed by ..."
+      followDoc(friend._id, ids['fof-two']),
+      followDoc(ids.pal, ids['fof-two']),
+    ]);
+    // A second challenge with a later end date: its title wins for meera, who is in both.
+    const meera = await db.collection('users').findOne({ login: 'meera-reads' });
+    const later = await db.collection('challenges').insertOne({
+      title: 'Later Challenge', ownerId: ids['aaron-challenger'], startDate: '2099-01-01', endDate: '2099-12-31', durationDays: 30,
+      inviteCode: 'LATERCH1', maxParticipants: 50, createdAt: new Date(),
+      participants: [demo._id, meera._id, ids['aaron-challenger'], ids.dup].map((userId) => ({ userId, habitId: new ObjectId(), joinedAt: new Date() })),
+    });
+    laterChallengeId = later.insertedId;
+  });
+
+  afterAll(async () => {
+    const mine = Object.values(ids);
+    await db.collection('follows').deleteMany({ $or: [{ followerId: { $in: mine } }, { followeeId: { $in: mine } }] });
+    await db.collection('users').deleteMany({ _id: { $in: mine } });
+    await db.collection('challenges').deleteOne({ _id: laterChallengeId });
+    await db.collection('users').updateOne({ _id: demo._id }, { $unset: { githubId: '', githubFollowing: '' } });
+  });
+
+  it('gives each kind of reason, strongest first, then by streak, then by login', async () => {
+    const list = await get();
+    expect(list.map((s) => [s.login, s.reason.kind, s.reason.text])).toEqual([
+      ['arjun-lifts', 'follows-you', 'Follows you'],
+      ['dup', 'follows-you', 'Follows you'],
+      ['gh-both', 'github', 'You follow them on GitHub'],
+      ['gh-follows-you', 'github', 'Follows you on GitHub'],
+      ['gh-you-follow', 'github', 'You follow them on GitHub'],
+      ['meera-reads', 'challenge', 'In Later Challenge with you'], // has a streak, so before aaron
+      ['aaron-challenger', 'challenge', 'In Later Challenge with you'],
+      ['fof-two', 'mutual', 'Followed by Pal Person and 1 other'], // 2 shared people beat 1
+      ['priya-codes', 'mutual', 'Followed by Demo Friend'],
+    ]);
+    expect(list[0]).toEqual({
+      id: String((await db.collection('users').findOne({ login: 'arjun-lifts' }))._id), login: 'arjun-lifts', name: 'Arjun Mehta',
+      avatarUrl: null, currentStreak: expect.any(Number), reason: { kind: 'follows-you', text: 'Follows you' },
+    });
+    expect(list[0].currentStreak).toBeGreaterThan(0);
+    expect(list.find((s) => s.login === 'meera-reads').currentStreak).toBeGreaterThan(0);
+    expect(list.find((s) => s.login === 'aaron-challenger').currentStreak).toBe(0);
+  });
+
+  it('leaves out you, people you already follow and private people', async () => {
+    const logins = (await get()).map((s) => s.login);
+    for (const login of ['demo', 'demo-friend', 'pal', 'secret-sam', 'hidden-hal', 'gh-private']) expect(logins).not.toContain(login);
+    // Following someone takes them off the list; unfollowing brings them back.
+    await demoAgent.put('/api/me/following/gh-both').expect(200);
+    expect((await get()).map((s) => s.login)).not.toContain('gh-both');
+    await demoAgent.delete('/api/me/following/gh-both').expect(200);
+    expect((await get()).map((s) => s.login)).toContain('gh-both');
+  });
+
+  it('lists each person once, with their strongest reason', async () => {
+    const list = await get();
+    expect(list.filter((s) => s.login === 'dup')).toEqual([expect.objectContaining({ reason: { kind: 'follows-you', text: 'Follows you' } })]);
+    expect(new Set(list.map((s) => s.id)).size).toBe(list.length);
+  });
+
+  it('pads a short list with popular people, only when it is short', async () => {
+    expect((await get()).some((s) => s.reason.kind === 'popular')).toBe(false); // demo has 9 personal ones
+
+    const lou = await db.collection('users').findOne({ login: 'loner-lou' });
+    await db.collection('follows').insertOne(followDoc(ids.pal, lou._id));
+    const list = await suggestionsFor(lou);
+    expect(list[0]).toMatchObject({ login: 'pal', reason: { kind: 'follows-you' } });
+    const rest = list.slice(1);
+    expect(rest.length).toBeGreaterThan(3);
+    expect(rest.every((s) => s.reason.kind === 'popular' && s.reason.text === 'Popular on StreakSync')).toBe(true);
+    expect(rest.map((s) => s.login)).toContain('demo'); // the most followed
+    for (const login of ['loner-lou', 'pal', 'secret-sam', 'arjun-lifts']) expect(rest.map((s) => s.login)).not.toContain(login); // arjun has no followers
+    for (const s of rest) expect(await db.collection('follows').countDocuments({ followeeId: new ObjectId(s.id) })).toBeGreaterThan(0);
+    const order = rest.map((s) => [-s.currentStreak, s.login]);
+    expect(order).toEqual([...order].sort((a, b) => a[0] - b[0] || a[1].localeCompare(b[1])));
+    expect(list.length).toBeLessThanOrEqual(20);
+  });
+
+  it('words mutual follows for one, two and more people', () => {
+    expect(mutualText('Ann', 1)).toBe('Followed by Ann');
+    expect(mutualText('Ann', 2)).toBe('Followed by Ann and 1 other');
+    expect(mutualText('Ann', 5)).toBe('Followed by Ann and 4 others');
+  });
+
+  it('never sends githubFollowing (or githubId) to the browser', async () => {
+    const responses = [
+      await demoAgent.get('/api/me').expect(200),
+      await demoAgent.get('/api/public/users/demo').expect(200),
+      await demoAgent.get('/api/public/users/gh-follows-you').expect(200),
+      await demoAgent.get('/api/public/users/demo/followers').expect(200),
+      await demoAgent.get('/api/users/search?q=gh').expect(200),
+      await demoAgent.get('/api/me/suggestions').expect(200),
+    ];
+    for (const r of responses) expect(r.text).not.toMatch(/githubFollowing|githubId/);
+  });
+
+  it('the database checks githubFollowing and indexes it for the reverse lookup', async () => {
+    await expect(db.collection('users').insertOne(person('bad-gh', { githubFollowing: ['octocat'] }))).rejects.toMatchObject({ code: 121 });
+    const idx = await db.collection('users').indexes();
+    expect(idx.some((i) => i.key.githubFollowing === 1)).toBe(true);
+  });
+
+  it('needs a session', async () => {
+    await request(app).get('/api/me/suggestions').expect(401);
   });
 });
 
@@ -314,5 +616,16 @@ describe('GraphQL API', () => {
     await request(app).get('/api/me').set('Cookie', cookie).expect(200);
     await request(app).post('/api/auth/logout').set('Cookie', cookie).expect(204);
     await request(app).get('/api/me').set('Cookie', cookie).expect(401);
+  });
+});
+
+// Last, because it deletes the demo users the other tests sign in as.
+describe('demo data cleanup', () => {
+  it('removing the demo data also removes every follow that touches a demo user', async () => {
+    const real = { followerId: new ObjectId(), followeeId: new ObjectId(), createdAt: new Date() };
+    await db.collection('follows').insertOne(real);
+    expect(await db.collection('follows').countDocuments({})).toBeGreaterThan(1);
+    await initDb.removeDemoData(db);
+    expect(await db.collection('follows').find({}).toArray()).toEqual([expect.objectContaining({ _id: real._id })]);
   });
 });

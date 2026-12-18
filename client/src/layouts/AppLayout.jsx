@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router';
-import { CalendarCheck, Trophy, Info, LogOut, UserRound, Settings, Flame, Keyboard } from 'lucide-react';
+import { CalendarCheck, Trophy, Info, LogOut, UserRound, Users, Settings, Flame, Keyboard } from 'lucide-react';
 import { useAuth } from '../context/AuthContext.jsx';
 import { StatsProvider, useStats } from '../context/StatsContext.jsx';
 import Avatar from '../components/ui/Avatar.jsx';
@@ -15,6 +15,8 @@ const navFor = (user) => [
   { to: '/', label: 'Today', icon: CalendarCheck, end: true },
   { to: '/challenges', label: 'Challenges', icon: Trophy },
   { to: `/u/${user.login}`, label: 'Profile', icon: UserRound },
+  // The phone tab bar keeps five tabs; Friends is reached from Today and your profile there.
+  { to: '/friends', label: 'Friends', icon: Users, sidebarOnly: true },
   { to: '/settings', label: 'Settings', icon: Settings },
   { to: '/about', label: 'About', icon: Info },
 ];
@@ -31,6 +33,8 @@ const SHORTCUTS = [
   ['1 – 9', 'Tick or untick that habit (on Today)'],
   ['G then T', 'Go to Today'],
   ['G then C', 'Go to Challenges'],
+  ['G then F', 'Go to Find friends'],
+  ['/', 'Search people (on Find friends)'],
   ['?', 'Show these shortcuts'],
 ];
 
@@ -84,6 +88,7 @@ function Shell({ children }) {
   const navigate = useNavigate();
   const location = useLocation();
   const NAV = navFor(user);
+  const TABS = NAV.filter((n) => !n.sidebarOnly);
   const [help, setHelp] = useState(false);
   useEveningReminder(true);
 
@@ -100,9 +105,9 @@ function Shell({ children }) {
         pendingG = true;
         clearTimeout(timer);
         timer = setTimeout(() => (pendingG = false), 1000);
-      } else if (pendingG && (e.key === 't' || e.key === 'c')) {
+      } else if (pendingG && (e.key === 't' || e.key === 'c' || e.key === 'f')) {
         pendingG = false;
-        navigate(e.key === 't' ? '/' : '/challenges');
+        navigate({ t: '/', c: '/challenges', f: '/friends' }[e.key]);
       }
     }
     document.addEventListener('keydown', onKey);
@@ -176,7 +181,7 @@ function Shell({ children }) {
       </main>
 
       {/* Phone and tablet: the screens in a floating glass tab bar. */}
-      <GlassTabBar items={NAV} activeIndex={activeTab(NAV, location.pathname)} />
+      <GlassTabBar items={TABS} activeIndex={activeTab(TABS, location.pathname)} />
 
       {help && (
         <Modal title="Keyboard shortcuts" onClose={() => setHelp(false)}>

@@ -1,5 +1,6 @@
+import { useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router';
-import { ChevronLeft, ChevronRight, Copy, Flame, Lock, Globe } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Copy, Flame, Lock, Globe, UserPlus } from 'lucide-react';
 import { useAuth } from '../context/AuthContext.jsx';
 import { useToast } from '../context/ToastContext.jsx';
 import { useApi } from '../hooks/useApi.js';
@@ -12,6 +13,8 @@ import HeatmapGrid from '../components/heatmap/HeatmapGrid.jsx';
 import HeatmapLegend from '../components/heatmap/HeatmapLegend.jsx';
 import { ErrorMessage } from '../components/ui/Feedback.jsx';
 import { Skeleton } from '../components/ui/Skeleton.jsx';
+import FollowButton from '../components/FollowButton.jsx';
+import FollowListModal from '../components/FollowListModal.jsx';
 
 const memberSince = (iso) => new Date(iso).toLocaleDateString('en', { month: 'long', year: 'numeric' });
 const days = (n) => `${n === 1 ? 'day' : 'days'}`;
@@ -51,6 +54,10 @@ function Profile() {
   const year = params.get('year');
   const profile = useApi(`/api/public/users/${encodeURIComponent(login)}${year ? `?year=${year}` : ''}`);
   const p = profile.data;
+  // Your follow, and the follower count it changes, as you change it here (tagged with the login
+  // so it never carries over to the next profile you open).
+  const [mine, setMine] = useState(null);
+  const [listTab, setListTab] = useState(null); // 'followers' | 'following' while that sheet is open
 
   if (profile.loading && !p) {
     return (
@@ -58,9 +65,12 @@ function Profile() {
         <div className="flex flex-wrap items-center justify-between gap-4 pb-6">
           <div className="flex min-w-0 items-center gap-4">
             <Skeleton className="size-16 shrink-0 rounded-full" />
-            <div className="min-w-0 space-y-2.5"><Skeleton className="h-7 w-40" /><Skeleton className="h-4 w-60 max-w-full" /></div>
+            <div className="min-w-0 space-y-2.5">
+              <Skeleton className="h-7 w-40" /><Skeleton className="h-4 w-60 max-w-full" />
+              <div className="flex gap-4 pt-0.5"><Skeleton className="h-4 w-20" /><Skeleton className="h-4 w-20" /></div>
+            </div>
           </div>
-          {user?.login === login && <Skeleton className="h-9 w-28 rounded-full" />}
+          <Skeleton className="h-9 w-28 rounded-full" />
         </div>
         <section className="panel">
           <div className="flex items-center gap-4">
@@ -91,6 +101,24 @@ function Profile() {
   const earned = p.badges.filter((b) => b.earned).length;
   const url = `${window.location.origin}/u/${p.login}`;
   const activePct = p.daysSoFar ? Math.round((p.activeDays / p.daysSoFar) * 100) : 0;
+  const ours = mine?.login === p.login ? mine : null;
+  const isFollowing = ours ? ours.isFollowing : p.isFollowing;
+  const followerCount = ours ? ours.followerCount : p.followerCount;
+
+  // Called with the optimistic value first (count unknown), then the server's answer, or a revert.
+  function followChanged(following, count) {
+    setMine((prev) => {
+      const cur = prev?.login === p.login ? prev : { isFollowing: p.isFollowing, followerCount: p.followerCount };
+      const delta = following === cur.isFollowing ? 0 : following ? 1 : -1;
+      return { login: p.login, isFollowing: following, followerCount: count ?? cur.followerCount + delta };
+    });
+  }
+
+  function closeList() {
+    setListTab(null);
+    // Following or unfollowing from the sheet can change this page's counts: fetch them again.
+    profile.reload({ quiet: true }).then(() => setMine(null));
+  }
 
   async function copyLink() {
     try {
@@ -108,6 +136,7 @@ function Profile() {
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
             <h1 className="truncate text-xl font-semibold md:text-2xl">{p.name || p.login}</h1>
+            {p.followsYou && <span className="pill pill-neutral">Follows you</span>}
             {p.isOwner && (
               <span className={`pill ${p.publicProfile ? 'pill-positive' : 'pill-quiet'}`}>
                 {p.publicProfile ? <Globe size={11} aria-hidden /> : <Lock size={11} aria-hidden />}
@@ -116,10 +145,31 @@ function Profile() {
             )}
           </div>
           <p className="mt-0.5 text-sm text-muted">@{p.login} · on StreakSync since {memberSince(p.memberSince)}</p>
+          <p className="num mt-1.5 flex gap-4 text-sm">
+            <button type="button" onClick={() => setListTab('followers')} className="rounded-md hover:underline hover:decoration-control hover:underline-offset-4">
+              <span className="font-semibold text-fg">{followerCount.toLocaleString('en')}</span> <span className="text-muted">{followerCount === 1 ? 'follower' : 'followers'}</span>
+            </button>
+            <button type="button" onClick={() => setListTab('following')} className="rounded-md hover:underline hover:decoration-control hover:underline-offset-4">
+              <span className="font-semibold text-fg">{p.followingCount.toLocaleString('en')}</span> <span className="text-muted">following</span>
+            </button>
+          </p>
         </div>
       </div>
-      {p.isOwner && p.publicProfile && (
-        <button onClick={copyLink} className="btn btn-primary"><Copy size={15} aria-hidden /> Copy link</button>
+      {p.isOwner ? (
+        <div className="flex flex-wrap gap-2">
+          <Link to="/friends" className="btn btn-secondary"><UserPlus size={15} aria-hidden /> Find friends</Link>
+          {p.publicProfile && <button onClick={copyLink} className="btn btn-primary"><Copy size={15} aria-hidden /> Copy link</button>}
+        </div>
+      ) : user ? (
+        <FollowButton login={p.login} name={p.name} following={isFollowing} onChange={followChanged} />
+      ) : (
+        <Link to="/login" className="btn btn-primary"><UserPlus size={15} aria-hidden /> Follow</Link>
+      )}
+      {listTab && (
+        <FollowListModal
+          login={p.login} name={p.isOwner ? 'You' : p.name} tab={listTab} viewerSignedIn={Boolean(user)}
+          counts={{ followers: followerCount, following: p.followingCount }} onClose={closeList}
+        />
       )}
     </header>
   );

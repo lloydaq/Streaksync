@@ -11,6 +11,7 @@ import NotFoundPage from './pages/NotFoundPage.jsx';
 import HabitDetailPage from './pages/HabitDetailPage.jsx';
 import SettingsPage from './pages/SettingsPage.jsx';
 import ProfilePage from './pages/ProfilePage.jsx';
+import FriendsPage from './pages/FriendsPage.jsx';
 
 export const router = createBrowserRouter([
   { element: <PublicLayout />, children: [{ path: '/login', element: <LoginPage /> }] },
@@ -27,6 +28,7 @@ export const router = createBrowserRouter([
       { path: 'challenges', element: <ChallengesPage /> },
       { path: 'challenges/:id', element: <ChallengeDetailPage /> },
       { path: 'habits/:id', element: <HabitDetailPage /> },
+      { path: 'friends', element: <FriendsPage /> },
       { path: 'settings', element: <SettingsPage /> },
       { path: 'about', element: <AboutPage /> },
     ],

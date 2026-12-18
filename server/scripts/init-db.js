@@ -25,6 +25,7 @@ export const validators = {
       isDemo: { bsonType: 'bool' },
       publicProfile: { bsonType: 'bool' },
       lastGithubSyncAt: { bsonType: 'date' },
+      githubFollowing: { bsonType: 'array', items: { bsonType: 'number' } }, // GitHub ids they follow, for suggestions
       createdAt: { bsonType: 'date' },
       updatedAt: { bsonType: 'date' },
     },
@@ -96,6 +97,13 @@ export const validators = {
       createdAt: { bsonType: 'date' },
     },
   },
+  // One document per "follower follows followee". No extra fields, so it stays a pure link.
+  follows: {
+    bsonType: 'object',
+    required: ['followerId', 'followeeId', 'createdAt'],
+    additionalProperties: false,
+    properties: { _id: objectId, followerId: objectId, followeeId: objectId, createdAt: { bsonType: 'date' } },
+  },
   meta: null,
 };
 
@@ -103,6 +111,7 @@ export const indexes = {
   users: [
     { key: { githubId: 1 }, unique: true, partialFilterExpression: { githubId: { $exists: true } } },
     { key: { login: 1 }, unique: true },
+    { key: { githubFollowing: 1 } }, // multikey: "who follows this GitHub id?" for friend suggestions
   ],
   habits: [{ key: { userId: 1, archivedOn: 1, order: 1 } }],
   checkins: [
@@ -113,6 +122,11 @@ export const indexes = {
   challenges: [
     { key: { inviteCode: 1 }, unique: true },
     { key: { 'participants.userId': 1, endDate: -1 } },
+  ],
+  follows: [
+    { key: { followerId: 1, followeeId: 1 }, unique: true }, // one follow per pair: makes PUT idempotent
+    { key: { followeeId: 1, createdAt: -1 } }, // someone's followers, newest first (and the count)
+    { key: { followerId: 1, createdAt: -1 } }, // who someone follows, newest first (and the count)
   ],
 };
 
@@ -149,6 +163,7 @@ export async function removeDemoData(db) {
   await db.collection('habits').deleteMany({ userId: { $in: ids } });
   await db.collection('challenges').deleteMany({ ownerId: { $in: ids } });
   await db.collection('challenges').updateMany({}, { $pull: { participants: { userId: { $in: ids } } } });
+  await db.collection('follows').deleteMany({ $or: [{ followerId: { $in: ids } }, { followeeId: { $in: ids } }] });
   await db.collection('users').deleteMany({ _id: { $in: ids } });
   return ids.length;
 }
@@ -164,9 +179,14 @@ export async function seedDemo(db, { today: todayOverride } = {}) {
     const _id = new ObjectId();
     userIds[u.login] = _id;
     await db.collection('users').insertOne({
-      _id, login: u.login, name: u.name, avatarUrl: null, timezone: u.timezone, tokenVersion: 0, isDemo: true, createdAt: now, updatedAt: now,
+      _id, login: u.login, name: u.name, avatarUrl: null, timezone: u.timezone, tokenVersion: 0, isDemo: true,
+      publicProfile: Boolean(u.publicProfile), createdAt: now, updatedAt: now,
     });
   }
+
+  // The demo users follow each other, so the follower lists and the Following card have someone in them.
+  const follows = (demo.follows ?? []).map(([from, to]) => ({ followerId: userIds[from], followeeId: userIds[to], createdAt: now }));
+  if (follows.length) await db.collection('follows').insertMany(follows);
 
   const today = todayOverride ?? todayIn(demo.users[0].timezone);
   const start = addDays(today, -(demo.historyDays - 1));
@@ -211,17 +231,21 @@ export async function seedDemo(db, { today: todayOverride } = {}) {
   }
   await db.collection('github_days').insertMany(ghDays);
 
-  // A running challenge with both demo users, so the leaderboard has two rows.
+  // A running challenge owned by demo, so the leaderboard has rows. Each member gets the challenge habit.
   const c = demo.challenge;
   const cStart = addDays(today, -c.startedDaysAgo);
-  const friendHabitId = new ObjectId();
   const challengeId = new ObjectId();
-  await db.collection('habits').insertOne({
-    _id: friendHabitId, userId: userIds['demo-friend'], title: c.habitTitle, description: `Challenge: ${c.title}`, icon: 'code', color: '#39d353',
-    type: 'manual', schedule: { kind: 'daily', days: [] }, startDate: cStart, archivedOn: null, order: 10, challengeId, createdAt: now,
-  });
-  for (let d = cStart; d < today; d = addDays(d, 1)) {
-    if (rand() < c.friendDoneRate) checkins.push({ habitId: friendHabitId, userId: userIds['demo-friend'], date: d, source: 'manual', createdAt: now });
+  const members = [];
+  for (const m of c.members) {
+    const habitId = new ObjectId();
+    members.push({ userId: userIds[m.login], habitId, joinedAt: now });
+    await db.collection('habits').insertOne({
+      _id: habitId, userId: userIds[m.login], title: c.habitTitle, description: `Challenge: ${c.title}`, icon: 'code', color: '#39d353',
+      type: 'manual', schedule: { kind: 'daily', days: [] }, startDate: cStart, archivedOn: null, order: 10, challengeId, createdAt: now,
+    });
+    for (let d = cStart; d < today; d = addDays(d, 1)) {
+      if (rand() < m.doneRate) checkins.push({ habitId, userId: userIds[m.login], date: d, source: 'manual', createdAt: now });
+    }
   }
   const ownerHabitId = habitIds[`demo:${c.ownerHabit}`];
   await db.collection('habits').updateOne({ _id: ownerHabitId }, { $set: { challengeId } });
@@ -229,15 +253,12 @@ export async function seedDemo(db, { today: todayOverride } = {}) {
     _id: challengeId, title: c.title, description: c.description, ownerId: userIds.demo,
     habitTemplate: { title: c.habitTitle, icon: 'code', schedule: { kind: 'daily', days: [] } },
     startDate: cStart, endDate: addDays(cStart, c.durationDays - 1), durationDays: c.durationDays, inviteCode: c.inviteCode, maxParticipants: 50,
-    participants: [
-      { userId: userIds.demo, habitId: ownerHabitId, joinedAt: now },
-      { userId: userIds['demo-friend'], habitId: friendHabitId, joinedAt: now },
-    ],
+    participants: [{ userId: userIds.demo, habitId: ownerHabitId, joinedAt: now }, ...members],
     createdAt: now,
   });
 
   if (checkins.length) await db.collection('checkins').insertMany(checkins, { ordered: false });
-  return { users: demo.users.length, checkins: checkins.length, githubDays: ghDays.length, today };
+  return { users: demo.users.length, follows: follows.length, checkins: checkins.length, githubDays: ghDays.length, today };
 }
 
 // Run directly: node scripts/init-db.js [--seed]
@@ -255,7 +276,7 @@ if (import.meta.url === pathToFileURL(process.argv[1]).href) {
     console.log('[init-db] collections, validators and indexes are ready');
     if (process.argv.includes('--seed')) {
       const r = await seedDemo(db);
-      console.log(`[init-db] seeded ${r.users} demo users, ${r.checkins} check-ins, ${r.githubDays} GitHub days (today = ${r.today})`);
+      console.log(`[init-db] seeded ${r.users} demo users, ${r.follows} follows, ${r.checkins} check-ins, ${r.githubDays} GitHub days (today = ${r.today})`);
       console.log('[init-db] sign in with "Try the demo account" (needs ALLOW_DEMO_LOGIN=true)');
     }
   } catch (err) {

@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
 
 export default function Modal({ title, onClose, children }) {
@@ -15,7 +16,9 @@ export default function Modal({ title, onClose, children }) {
     };
   }, [onClose]);
 
-  return (
+  // Rendered into <body> through a portal, so no transformed or clipped ancestor on the page can
+  // move it or hide it, and it always stacks above the tab bar.
+  return createPortal(
     <div className="fade-in fixed inset-0 z-40 grid items-end bg-black/70 sm:place-items-center sm:p-4" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       <div
         ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby="modal-title"
@@ -29,6 +32,7 @@ export default function Modal({ title, onClose, children }) {
         </div>
         {children}
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }

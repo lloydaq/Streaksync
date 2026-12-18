@@ -92,7 +92,11 @@ export default function SettingsPage() {
         <div className="flex items-start justify-between gap-4">
           <div>
             <p id="public-label" className="text-sm font-medium">Anyone with the link can see my profile</p>
-            <p className="mt-1 text-sm text-faint">{user.publicProfile ? 'On' : 'Off. Only you can open your profile page.'}</p>
+            <p className="mt-1 text-sm text-faint">
+              {user.publicProfile
+                ? 'On. People can find you in search and follow your streak.'
+                : 'Off. Only you can open your profile page, and nobody can find or follow you.'}
+            </p>
           </div>
           <Switch checked={Boolean(user.publicProfile)} onChange={setPublic} disabled={saving} labelledBy="public-label" />
         </div>

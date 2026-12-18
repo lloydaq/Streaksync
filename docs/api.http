@@ -43,6 +43,27 @@ DELETE {{base}}/api/habits/HABIT_ID
 ### Download all check-ins as CSV (streamed)
 GET {{base}}/api/export/checkins.csv
 
+### Public profile with follow counts (sign-in optional; a private profile is a 404)
+GET {{base}}/api/public/users/demo-friend
+
+### Follow someone (idempotent) and unfollow them
+PUT {{base}}/api/me/following/demo-friend
+
+###
+DELETE {{base}}/api/me/following/demo-friend
+
+### People you follow, with their streaks (the Today "Following" card)
+GET {{base}}/api/me/following
+
+### Someone's followers / who they follow. Private people are left out and counted in "hidden".
+GET {{base}}/api/public/users/demo/followers
+
+###
+GET {{base}}/api/public/users/demo/following
+
+### Find people: login or name starts with q (public profiles only)
+GET {{base}}/api/users/search?q=demo
+
 ### GraphQL: About API
 POST {{base}}/graphql
 Content-Type: application/json
@@ -84,3 +105,7 @@ Content-Type: application/json
 
 ### Sign out (makes every old cookie invalid)
 POST {{base}}/api/auth/logout
+
+### Friend suggestions: up to 20 public people you don't follow, each with one reason
+### (follows-you, github, challenge, mutual, popular). Streak included.
+GET {{base}}/api/me/suggestions
