@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react';
 import { Link } from 'react-router';
 import { Flame, Snowflake, Trophy } from 'lucide-react';
 import Card from './ui/Card.jsx';
+import { Skeleton } from './ui/Skeleton.jsx';
 import ProgressRing from './ProgressRing.jsx';
 
 // Re-runs a short CSS animation whenever value changes, so a new number is noticed.
@@ -24,6 +25,22 @@ export function Animated({ value, className = 'nudge', children }) {
 
 // Today's progress as a ring, with what is left in words. compact: the phone version,
 // which also carries the streak so the first screen answers both questions.
+export function TodayPanelSkeleton({ compact = false }) {
+  const ring = compact ? 'size-[76px]' : 'size-[112px]';
+  return (
+    <section className={`panel flex items-center gap-5 ${compact ? 'p-4' : ''}`} role="status" aria-label="Loading today">
+      <span className={`${ring} grid shrink-0 place-items-center rounded-full border-[6px] border-surface-2`}>
+        <Skeleton className="h-5 w-8" />
+      </span>
+      <div className="min-w-0 flex-1">
+        <Skeleton className="h-3.5 w-12" />
+        <Skeleton className={`mt-2 ${compact ? 'h-4' : 'h-5'} w-32`} />
+        <Skeleton className="mt-2.5 h-3.5 w-40 max-w-full" />
+      </div>
+    </section>
+  );
+}
+
 export function TodayPanel({ done, due, streak, freezes, compact = false }) {
   const left = Math.max(due - done, 0);
   const allDone = due > 0 && left === 0;
@@ -55,18 +72,23 @@ export function TodayPanel({ done, due, streak, freezes, compact = false }) {
 // The streak as the lead figure, with the numbers that explain it underneath.
 export function StreakPanel({ d, activeDays, daysSoFar, year, github, isDemo }) {
   const rows = [
-    ['Longest streak', d ? `${d.longestStreak.toLocaleString('en')} days` : '–'],
-    [`Active days in ${year}`, activeDays !== undefined ? `${activeDays.toLocaleString('en')} of ${daysSoFar}` : '–'],
-    [`GitHub contributions in ${year}`, github !== undefined ? github.toLocaleString('en') : '–'],
+    ['Longest streak', d ? `${d.longestStreak.toLocaleString('en')} days` : null],
+    [`Active days in ${year}`, activeDays !== undefined ? `${activeDays.toLocaleString('en')} of ${daysSoFar}` : null],
+    [`GitHub contributions in ${year}`, github !== undefined ? github.toLocaleString('en') : null],
   ];
   return (
     <Card title="Streak" meta={isDemo ? 'Demo data' : null}>
       <div className="flex items-end gap-3">
         <p className="num text-4xl font-semibold leading-none tracking-tight">
-          <Animated value={d?.currentStreak}>{d ? d.currentStreak.toLocaleString('en') : '–'}</Animated>
+          {d ? <Animated value={d.currentStreak}>{d.currentStreak.toLocaleString('en')}</Animated> : <Skeleton className="h-9 w-14" />}
         </p>
         <p className="pb-0.5 text-sm text-faint">{d?.currentStreak === 1 ? 'day' : 'days'} in a row</p>
       </div>
+      {!d && (
+        <div className="mt-4 flex items-center gap-2" role="status" aria-label="Loading streak">
+          <Skeleton className="size-7" /><Skeleton className="size-7" /><Skeleton className="h-3.5 w-28" />
+        </div>
+      )}
       {d && (
         <div className="mt-4 flex items-center gap-2 text-sm" aria-label={`${d.freezes} of 2 streak freezes banked`}>
           {[0, 1].map((i) => (
@@ -81,7 +103,7 @@ export function StreakPanel({ d, activeDays, daysSoFar, year, github, isDemo }) 
         {rows.map(([k, v]) => (
           <div key={k} className="flex justify-between gap-3">
             <dt className="text-muted">{k}</dt>
-            <dd className="num text-right">{v}</dd>
+            <dd className="num text-right">{v ?? <Skeleton className="mt-0.5 h-4 w-16" />}</dd>
           </div>
         ))}
       </dl>

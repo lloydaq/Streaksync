@@ -116,3 +116,25 @@ export default function HeatmapGrid({ heatmap, today }) {
   );
 }
 
+
+// The heatmap while it loads: the same 53 x 7 grid at the same size, empty squares with a soft
+// wave of light passing across the weeks.
+export function HeatmapSkeleton() {
+  const weeks = 53;
+  const width = LEFT + weeks * STEP;
+  const height = TOP + 7 * STEP;
+  return (
+    <div className="-mx-1 overflow-x-hidden px-1 pb-1" role="status" aria-label="Loading the heatmap" aria-busy="true">
+      <svg viewBox={`0 0 ${width} ${height}`} width="100%" className="heatmap-skeleton block min-w-[580px]" aria-hidden>
+        {Array.from({ length: weeks }, (_, w) =>
+          Array.from({ length: 7 }, (_, d) => (
+            <rect
+              key={`${w}-${d}`} x={LEFT + w * STEP} y={TOP + d * STEP} width={CELL} height={CELL} rx="2.5"
+              style={{ animationDelay: `${(w + d) * 28}ms` }}
+            />
+          ))
+        )}
+      </svg>
+    </div>
+  );
+}

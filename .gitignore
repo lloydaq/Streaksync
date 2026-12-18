@@ -9,3 +9,4 @@ coverage/
 # QA harness screenshots and builds (client/qa/tabbar.mjs)
 client/qa/out/
 client/qa/.dist/
+client/qa/.dist-loading/

@@ -1,6 +1,7 @@
 // Who is signed in. Almost every page needs it, and it changes rarely, so it lives in a context.
 import { createContext, useCallback, useContext, useEffect, useState } from 'react';
 import { api } from '../lib/api.js';
+import { dismissSplash } from '../lib/splash.js';
 
 const AuthContext = createContext(null);
 
@@ -28,6 +29,14 @@ export function AuthProvider({ children }) {
   useEffect(() => {
     refresh();
   }, [refresh]);
+
+  // Once we know who is signed in, the first real screen can render: let it paint, then lift the
+  // boot splash off it.
+  useEffect(() => {
+    if (loading) return;
+    const id = requestAnimationFrame(() => requestAnimationFrame(dismissSplash));
+    return () => cancelAnimationFrame(id);
+  }, [loading]);
 
   const loginDemo = async (who = 'demo') => {
     await api('/api/auth/demo', { method: 'POST', body: { who } });

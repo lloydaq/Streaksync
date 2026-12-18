@@ -1,8 +1,8 @@
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import Card from '../ui/Card.jsx';
-import HeatmapGrid from './HeatmapGrid.jsx';
+import HeatmapGrid, { HeatmapSkeleton } from './HeatmapGrid.jsx';
 import HeatmapLegend from './HeatmapLegend.jsx';
-import { Spinner, ErrorMessage } from '../ui/Feedback.jsx';
+import { ErrorMessage } from '../ui/Feedback.jsx';
 
 // Composition: Card + year navigation + grid + legend. The parent owns the year in the URL.
 export default function YearHeatmap({ year, thisYear, today, query, onYearChange, title }) {
@@ -26,7 +26,12 @@ export default function YearHeatmap({ year, thisYear, today, query, onYearChange
       }
     >
       {loading && !heatmap ? (
-        <Spinner label="Loading the heatmap" />
+        <>
+          <HeatmapSkeleton />
+          <div className="mt-4 flex justify-end gap-1" aria-hidden>
+            {[0, 1, 2, 3, 4].map((i) => <span key={i} className="skeleton size-3 rounded-[3px]" />)}
+          </div>
+        </>
       ) : error ? (
         <ErrorMessage error={error} onRetry={reload} />
       ) : (

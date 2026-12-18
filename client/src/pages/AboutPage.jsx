@@ -2,7 +2,8 @@ import { useState } from 'react';
 import { useQuery } from '../hooks/useQuery.js';
 import { graphQLFetch } from '../lib/graphQLFetch.js';
 import Card from '../components/ui/Card.jsx';
-import { Spinner, ErrorMessage, FieldError } from '../components/ui/Feedback.jsx';
+import { ErrorMessage, FieldError } from '../components/ui/Feedback.jsx';
+import { TextSkeleton } from '../components/PageSkeletons.jsx';
 
 const ABOUT = `query { about }`;
 const SET = `mutation setAboutMessage($message: String!) { setAboutMessage(message: $message) }`;
@@ -58,7 +59,7 @@ export default function AboutPage() {
         <Card title="About API" meta="GraphQL" className="lg:col-span-4">
           <p className="text-xs text-faint">Current message</p>
           <div className="mt-1 min-h-10">
-            {loading && !data ? <Spinner /> : error ? <ErrorMessage error={error} onRetry={reload} /> : <p className="text-sm">{data.about}</p>}
+            {loading && !data ? <TextSkeleton lines={1} label="Loading message" /> : error ? <ErrorMessage error={error} onRetry={reload} /> : <p className="text-sm">{data.about}</p>}
           </div>
           <form onSubmit={handleSubmit} className="mt-5" noValidate>
             <label htmlFor="about-msg" className="label">New message</label>

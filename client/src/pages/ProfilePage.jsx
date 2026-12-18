@@ -11,7 +11,7 @@ import BadgeList from '../components/BadgeList.jsx';
 import HeatmapGrid from '../components/heatmap/HeatmapGrid.jsx';
 import HeatmapLegend from '../components/heatmap/HeatmapLegend.jsx';
 import { ErrorMessage } from '../components/ui/Feedback.jsx';
-import { PanelSkeleton, Skeleton } from '../components/ui/Skeleton.jsx';
+import { Skeleton } from '../components/ui/Skeleton.jsx';
 
 const memberSince = (iso) => new Date(iso).toLocaleDateString('en', { month: 'long', year: 'numeric' });
 const days = (n) => `${n === 1 ? 'day' : 'days'}`;
@@ -20,7 +20,7 @@ const days = (n) => `${n === 1 ? 'day' : 'days'}`;
 // Signed out (someone opened a shared link), it gets a plain top bar instead.
 export default function ProfilePage() {
   const { user, loading } = useAuth();
-  if (loading) return <div className="min-h-screen bg-bg" />;
+  if (loading) return null; // the boot splash is still up
   if (user) {
     return (
       <AppLayout>
@@ -54,12 +54,25 @@ function Profile() {
 
   if (profile.loading && !p) {
     return (
-      <div className="space-y-5">
-        <div className="flex items-center gap-4 pb-2">
-          <Skeleton className="size-16 rounded-full" />
-          <div className="space-y-2"><Skeleton className="h-6 w-48" /><Skeleton className="h-4 w-64" /></div>
+      <div role="status" aria-label="Loading profile" aria-busy="true">
+        <div className="flex flex-wrap items-center justify-between gap-4 pb-6">
+          <div className="flex min-w-0 items-center gap-4">
+            <Skeleton className="size-16 shrink-0 rounded-full" />
+            <div className="min-w-0 space-y-2.5"><Skeleton className="h-7 w-40" /><Skeleton className="h-4 w-60 max-w-full" /></div>
+          </div>
+          {user?.login === login && <Skeleton className="h-9 w-28 rounded-full" />}
         </div>
-        <PanelSkeleton rows={3} label="Loading profile" />
+        <section className="panel">
+          <div className="flex items-center gap-4">
+            <Skeleton className="size-14 rounded-full" />
+            <div><Skeleton className="h-9 w-14" /><Skeleton className="mt-2 h-3.5 w-20" /></div>
+          </div>
+          <div className="mt-6 space-y-3.5 border-t border-line pt-4">
+            {[0, 1, 2, 3].map((i) => (
+              <div key={i} className="flex justify-between"><Skeleton className="h-3.5 w-28" /><Skeleton className="h-3.5 w-16" /></div>
+            ))}
+          </div>
+        </section>
       </div>
     );
   }

@@ -6,7 +6,8 @@ import { useToast } from '../context/ToastContext.jsx';
 import { formatShort } from '@shared/dates.js';
 import Card from '../components/ui/Card.jsx';
 import Avatar from '../components/ui/Avatar.jsx';
-import { Spinner, ErrorMessage, EmptyState } from '../components/ui/Feedback.jsx';
+import { ErrorMessage, EmptyState } from '../components/ui/Feedback.jsx';
+import { ChallengeDetailSkeleton } from '../components/PageSkeletons.jsx';
 
 const CHALLENGE = `query challenge($id: ID!) {
   challenge(id: $id) {
@@ -25,7 +26,7 @@ export default function ChallengeDetailPage() {
   const showToast = useToast();
   const { data, error, loading, reload } = useQuery(CHALLENGE, { id });
 
-  if (loading && !data) return <Spinner />;
+  if (loading && !data) return <ChallengeDetailSkeleton />;
   if (error) return <ErrorMessage error={error} onRetry={reload} />;
   const c = data.challenge;
   if (!c) return <EmptyState title="Challenge not found"><Link to="/challenges" className="link">Back to challenges</Link></EmptyState>;

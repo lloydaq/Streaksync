@@ -13,7 +13,8 @@ import Modal from '../components/ui/Modal.jsx';
 import StatCard, { StatStrip } from '../components/StatCard.jsx';
 import HabitForm from '../components/HabitForm.jsx';
 import YearHeatmap from '../components/heatmap/YearHeatmap.jsx';
-import { Spinner, ErrorMessage, EmptyState } from '../components/ui/Feedback.jsx';
+import { ErrorMessage, EmptyState } from '../components/ui/Feedback.jsx';
+import { HabitDetailSkeleton } from '../components/PageSkeletons.jsx';
 
 const HEATMAP = `query habitHeatmap($year: Int!, $habitId: ID!) {
   heatmap(year: $year, habitId: $habitId) { year activeDays daysSoFar frozenDays days { date completed scheduled level githubCount } }
@@ -36,7 +37,7 @@ export default function HabitDetailPage() {
   const habit = useApi(`/api/habits/${id}`);
   const heat = useQuery(HEATMAP, { year, habitId: id });
 
-  if (habit.loading && !habit.data) return <Spinner />;
+  if (habit.loading && !habit.data) return <HabitDetailSkeleton />;
   if (habit.error?.status === 404) {
     return <EmptyState title="Habit not found"><Link to="/" className="link">Back to today</Link></EmptyState>;
   }

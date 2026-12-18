@@ -6,10 +6,12 @@ import { router } from './router.jsx';
 import ErrorBoundary from './components/ErrorBoundary.jsx';
 import { AuthProvider } from './context/AuthContext.jsx';
 import { ToastProvider } from './context/ToastContext.jsx';
+import TopLoader from './components/TopLoader.jsx';
 
 createRoot(document.getElementById('root')).render(
   <StrictMode>
     <ErrorBoundary>
+      <TopLoader />
       <AuthProvider>
         <ToastProvider>
           <RouterProvider router={router} />

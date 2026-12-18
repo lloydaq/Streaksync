@@ -15,9 +15,9 @@ import TodayHabitList from '../components/TodayHabitList.jsx';
 import YearHeatmap from '../components/heatmap/YearHeatmap.jsx';
 import ActiveChallengeCard from '../components/ActiveChallengeCard.jsx';
 import WeekCard from '../components/WeekCard.jsx';
-import { TodayPanel, StreakPanel, NextBadgeCard } from '../components/TodayPanels.jsx';
+import { TodayPanel, StreakPanel, NextBadgeCard, TodayPanelSkeleton } from '../components/TodayPanels.jsx';
 import { ErrorMessage } from '../components/ui/Feedback.jsx';
-import { PanelSkeleton } from '../components/ui/Skeleton.jsx';
+import { PanelSkeleton, Skeleton } from '../components/ui/Skeleton.jsx';
 
 const HEATMAP = `query heatmap($year: Int!) {
   heatmap(year: $year) { year activeDays daysSoFar frozenDays days { date completed scheduled level githubCount } }
@@ -164,7 +164,7 @@ export default function DashboardPage() {
   const todayBlock = list && d ? (
     <TodayPanel done={doneCount} due={due.length} streak={d.currentStreak} freezes={d.freezes} compact={!medium} />
   ) : (
-    <PanelSkeleton rows={1} label="Loading today" />
+    <TodayPanelSkeleton compact={!medium} />
   );
   const streakBlock = stats.error ? (
     <ErrorMessage error={stats.error} onRetry={stats.reload} />
@@ -183,15 +183,17 @@ export default function DashboardPage() {
 
   return (
     <div>
-      <header className="flex flex-wrap items-end justify-between gap-4 pb-6">
-        <div className="min-w-0">
+      {/* Stacked on a phone, side by side from sm up, whether or not the data is in, so the
+          header never re-flows when the status line arrives. */}
+      <header className="flex flex-col items-start gap-4 pb-6 sm:flex-row sm:items-end sm:justify-between">
+        <div className="min-w-0 sm:flex-1">
           <h1 className="text-xl font-semibold md:text-2xl">Today</h1>
-          <p className="mt-1 max-w-2xl text-sm text-muted">
+          <p className="mt-1 min-h-10 max-w-2xl text-sm text-muted sm:min-h-5">
             <span className="text-faint">{formatLong(today)} · </span>
-            {d && list ? statusLine(doneCount, due.length, d) : ' '}
+            {d && list ? statusLine(doneCount, due.length, d) : <span className="inline-block w-52 max-w-[60%] align-middle"><Skeleton className="h-3.5" /></span>}
           </p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex shrink-0 items-center gap-2">
           <a href="/api/export/checkins.csv" className="btn btn-ghost" download>
             <Download size={16} aria-hidden /> <span className="hidden sm:inline">Export CSV</span><span className="sm:hidden">CSV</span>
           </a>

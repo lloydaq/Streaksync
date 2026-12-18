@@ -1,5 +1,12 @@
+import { track } from './activity.js';
+
 // The textbook's graphQLFetch helper. Every query sends variables, never string concatenation.
-export async function graphQLFetch(query, variables = {}) {
+// Every call counts towards the top progress line while it is in flight.
+export function graphQLFetch(query, variables = {}) {
+  return track(request(query, variables));
+}
+
+async function request(query, variables) {
   let res;
   try {
     res = await fetch('/graphql', {
