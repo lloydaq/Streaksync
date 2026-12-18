@@ -168,6 +168,74 @@ describe('REST API', () => {
   });
 });
 
+describe('habit details, editing, order, weekly goals and profiles', () => {
+  let weeklyId;
+
+  it('creates a weekly goal and rejects a bad one', async () => {
+    const bad = await demoAgent.post('/api/habits').send({ title: 'Swim', schedule: { kind: 'weekly' } }).expect(400);
+    expect(bad.body.error.fields.schedule).toBeTruthy();
+    const r = await demoAgent.post('/api/habits').send({ title: 'Swim', schedule: { kind: 'weekly', timesPerWeek: 3, days: [1] } }).expect(201);
+    expect(r.body.schedule).toEqual({ kind: 'weekly', days: [], timesPerWeek: 3 });
+    weeklyId = r.body.id;
+  });
+
+  it('GET /api/habits/:id returns streaks, completion and weekdays', async () => {
+    const r = await demoAgent.get(`/api/habits/${weeklyId}`).expect(200);
+    expect(r.body).toMatchObject({ streakUnit: 'week', doneThisWeek: 0, totalDone: 0 });
+    expect(r.body.weekdays).toHaveLength(7);
+    await friendAgent.get(`/api/habits/${weeklyId}`).expect(404); // not yours
+  });
+
+  it('PATCH edits a habit, refuses unknown fields and the GitHub habit', async () => {
+    const r = await demoAgent.patch(`/api/habits/${weeklyId}`).send({ title: 'Swim 1 km', schedule: { kind: 'daily' } }).expect(200);
+    expect(r.body).toMatchObject({ title: 'Swim 1 km', schedule: { kind: 'daily', days: [] }, streakUnit: 'day' });
+    await demoAgent.patch(`/api/habits/${weeklyId}`).send({ userId: 'someone' }).expect(400);
+    await demoAgent.patch(`/api/habits/${weeklyId}`).send({}).expect(400);
+    const gh = (await demoAgent.get('/api/habits').expect(200)).body.find((h) => h.type === 'github');
+    await demoAgent.patch(`/api/habits/${gh.id}`).send({ title: 'Hacked' }).expect(403);
+  });
+
+  it('PUT /api/habits/order saves the order and needs every habit exactly once', async () => {
+    const ids = (await demoAgent.get('/api/habits').expect(200)).body.map((h) => h.id);
+    await demoAgent.put('/api/habits/order').send({ ids: ids.slice(1) }).expect(400);
+    await demoAgent.put('/api/habits/order').send({ ids: [ids[0], ...ids.slice(0, -1)] }).expect(400);
+    const reversed = [...ids].reverse();
+    await demoAgent.put('/api/habits/order').send({ ids: reversed }).expect(204);
+    expect((await demoAgent.get('/api/habits').expect(200)).body.map((h) => h.id)).toEqual(reversed);
+    await demoAgent.delete(`/api/habits/${weeklyId}`).expect(204);
+  });
+
+  it('dashboard and heatmap report streak freezes', async () => {
+    const me = await demoAgent.get('/api/me').expect(200);
+    const year = Number(dates.todayIn(me.body.timezone).slice(0, 4));
+    const r = await gql(demoAgent, `query($y: Int!) { dashboard { freezes } heatmap(year: $y) { frozenDays } }`, { y: year });
+    expect(r.body.errors).toBeUndefined();
+    expect(r.body.data.dashboard.freezes).toBeGreaterThanOrEqual(0);
+    expect(Array.isArray(r.body.data.heatmap.frozenDays)).toBe(true);
+  });
+
+  it('badges come from the longest streak', async () => {
+    const r = await demoAgent.get('/api/me/badges').expect(200);
+    expect(r.body.map((b) => b.id)).toEqual(['streak-7', 'streak-30', 'streak-100', 'challenge-finisher']);
+    expect(r.body[0].earned).toBe(true);
+  });
+
+  it('a profile is private until its owner makes it public', async () => {
+    await request(app).get('/api/public/users/demo').expect(404);
+    await request(app).get('/api/public/users/nobody-here').expect(404);
+    const own = await demoAgent.get('/api/public/users/demo').expect(200);
+    expect(own.body).toMatchObject({ isOwner: true, publicProfile: false });
+    const on = await demoAgent.patch('/api/me').send({ publicProfile: true }).expect(200);
+    expect(on.body.publicProfile).toBe(true);
+    const pub = await request(app).get('/api/public/users/demo').expect(200);
+    expect(pub.body.isOwner).toBe(false);
+    expect(Object.keys(pub.body.days[0])).toEqual(['date', 'level']); // no habit names or counts
+    expect(pub.body).not.toHaveProperty('timezone');
+    await demoAgent.patch('/api/me').send({ publicProfile: false }).expect(200);
+    await request(app).get('/api/public/users/demo').expect(404);
+  });
+});
+
 describe('GraphQL API', () => {
   it('about works without signing in; setAboutMessage needs a user', async () => {
     const a = await gql(request(app), '{ about }').expect(200);

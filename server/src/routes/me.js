@@ -8,3 +8,4 @@ export const meRouter = Router();
 meRouter.use(requireAuth);
 meRouter.get('/', me.getMe);
 meRouter.patch('/', validate({ body: mePatch }), me.patchMe);
+meRouter.get('/badges', me.getBadges);

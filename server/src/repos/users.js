@@ -4,7 +4,7 @@ import { getDb } from '../db.js';
 const users = () => getDb().collection('users');
 
 // Projection: fields we are happy to send to the browser.
-export const PUBLIC_USER = { login: 1, name: 1, avatarUrl: 1, timezone: 1, isDemo: 1, createdAt: 1 };
+export const PUBLIC_USER = { login: 1, name: 1, avatarUrl: 1, timezone: 1, isDemo: 1, publicProfile: 1, createdAt: 1 };
 
 export const findUserById = (id) => users().findOne({ _id: id });
 export const findUserByLogin = (login) => users().findOne({ login });
@@ -24,8 +24,9 @@ export async function upsertGithubUser(gh, defaultTimezone) {
   );
 }
 
-export const setTimezone = (id, timezone) =>
-  users().findOneAndUpdate({ _id: id }, { $set: { timezone, updatedAt: new Date() } }, { returnDocument: 'after', projection: PUBLIC_USER });
+// fields: already validated (timezone, publicProfile).
+export const updateMe = (id, fields) =>
+  users().findOneAndUpdate({ _id: id }, { $set: { ...fields, updatedAt: new Date() } }, { returnDocument: 'after', projection: PUBLIC_USER });
 
 export const bumpTokenVersion = (id) => users().updateOne({ _id: id }, { $inc: { tokenVersion: 1 } });
 

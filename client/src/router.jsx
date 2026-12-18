@@ -8,9 +8,14 @@ import ChallengesPage from './pages/ChallengesPage.jsx';
 import ChallengeDetailPage from './pages/ChallengeDetailPage.jsx';
 import AboutPage from './pages/AboutPage.jsx';
 import NotFoundPage from './pages/NotFoundPage.jsx';
+import HabitDetailPage from './pages/HabitDetailPage.jsx';
+import SettingsPage from './pages/SettingsPage.jsx';
+import ProfilePage from './pages/ProfilePage.jsx';
 
 export const router = createBrowserRouter([
   { element: <PublicLayout />, children: [{ path: '/login', element: <LoginPage /> }] },
+  // Public profiles open without signing in (the server decides who may see them).
+  { path: '/u/:login', element: <ProfilePage /> },
   {
     element: (
       <RequireAuth>
@@ -21,6 +26,8 @@ export const router = createBrowserRouter([
       { index: true, element: <DashboardPage /> },
       { path: 'challenges', element: <ChallengesPage /> },
       { path: 'challenges/:id', element: <ChallengeDetailPage /> },
+      { path: 'habits/:id', element: <HabitDetailPage /> },
+      { path: 'settings', element: <SettingsPage /> },
       { path: 'about', element: <AboutPage /> },
     ],
   },

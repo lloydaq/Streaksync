@@ -3,7 +3,7 @@ import { Router } from 'express';
 import { ObjectId } from 'mongodb';
 import { requireAuth } from '../middleware/requireAuth.js';
 import { validate } from '../middleware/validate.js';
-import { habitCreate, habitIdParams, checkinParams } from '../validation/schemas.js';
+import { habitCreate, habitUpdate, habitOrder, habitIdParams, checkinParams } from '../validation/schemas.js';
 import { findOwned } from '../repos/habits.js';
 import * as habits from '../controllers/habits.js';
 import { HttpError } from '../errors.js';
@@ -26,6 +26,9 @@ habitsRouter.param('id', async (req, res, next, id) => {
 
 habitsRouter.get('/', habits.list);
 habitsRouter.post('/', validate({ body: habitCreate }), habits.create);
+habitsRouter.put('/order', validate({ body: habitOrder }), habits.reorder);
+habitsRouter.get('/:id', validate({ params: habitIdParams }), habits.getOne);
+habitsRouter.patch('/:id', validate({ params: habitIdParams, body: habitUpdate }), habits.update);
 habitsRouter.delete('/:id', validate({ params: habitIdParams }), habits.archive);
 habitsRouter.put('/:id/checkins/:date', validate({ params: checkinParams }), habits.putCheckin);
 habitsRouter.delete('/:id/checkins/:date', validate({ params: checkinParams }), habits.deleteCheckin);

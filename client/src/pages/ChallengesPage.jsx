@@ -1,27 +1,35 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router';
-import { Plus, Trophy, Users } from 'lucide-react';
+import { Plus, ChevronRight } from 'lucide-react';
 import { useAuth } from '../context/AuthContext.jsx';
 import { useToast } from '../context/ToastContext.jsx';
 import { useQuery } from '../hooks/useQuery.js';
 import { graphQLFetch } from '../lib/graphQLFetch.js';
 import { todayIn, formatShort } from '@shared/dates.js';
-import Card from '../components/ui/Card.jsx';
 import ChallengeFormModal from '../components/ChallengeFormModal.jsx';
-import { ProgressBar } from '../components/ActiveChallengeCard.jsx';
 import { Spinner, ErrorMessage, EmptyState, FieldError } from '../components/ui/Feedback.jsx';
 
-const LIST = `query challengeList($status: ChallengeStatus) {
-  challengeList(status: $status) { id title habitTitle startDate endDate durationDays status daysLeft participantCount myProgress }
+// One query for every challenge you are in; the tabs filter it here, so each tab's count is
+// always computed from the same rows the list shows.
+const LIST = `query challengeList {
+  challengeList { id title habitTitle startDate endDate durationDays status daysLeft participantCount myProgress }
 }`;
 const JOIN = `mutation challengeJoin($inviteCode: String!) { challengeJoin(inviteCode: $inviteCode) { id } }`;
 
-const FILTERS = [
+const TABS = [
   { value: null, label: 'All' },
   { value: 'ACTIVE', label: 'Active' },
   { value: 'UPCOMING', label: 'Upcoming' },
   { value: 'ENDED', label: 'Ended' },
 ];
+const STATUS_PILL = { ACTIVE: 'pill-positive', UPCOMING: 'pill-neutral', ENDED: 'pill-quiet' };
+const STATUS_TEXT = { ACTIVE: 'Active', UPCOMING: 'Upcoming', ENDED: 'Ended' };
+
+function whenText(c) {
+  if (c.status === 'ACTIVE') return `${c.daysLeft} ${c.daysLeft === 1 ? 'day' : 'days'} left`;
+  if (c.status === 'UPCOMING') return `Starts ${formatShort(c.startDate)}`;
+  return `Ended ${formatShort(c.endDate)}`;
+}
 
 export default function ChallengesPage() {
   const { user } = useAuth();
@@ -31,76 +39,146 @@ export default function ChallengesPage() {
   const [showForm, setShowForm] = useState(false);
   const [code, setCode] = useState('');
   const [joinError, setJoinError] = useState(null);
-  const list = useQuery(LIST, { status });
+  const [joining, setJoining] = useState(false);
+  const list = useQuery(LIST);
 
   async function handleJoin(e) {
     e.preventDefault();
     setJoinError(null);
+    setJoining(true);
     try {
       const data = await graphQLFetch(JOIN, { inviteCode: code.trim() });
       showToast('You joined the challenge', 'success');
       navigate(`/challenges/${data.challengeJoin.id}`);
     } catch (err) {
       setJoinError(err.fields?.inviteCode ?? err.message);
+    } finally {
+      setJoining(false);
     }
   }
 
+  const all = list.data?.challengeList ?? [];
+  const count = (s) => (s ? all.filter((c) => c.status === s).length : all.length);
+  const rows = status ? all.filter((c) => c.status === status) : all;
+  const active = count('ACTIVE');
+
   return (
-    <div className="mx-auto max-w-4xl space-y-6">
-      <header className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-2xl font-semibold">Challenges</h1>
-        <button onClick={() => setShowForm(true)} className="flex items-center gap-1 rounded-lg bg-accent px-3 py-2 text-sm font-medium text-white hover:bg-accent-hover">
+    <div className="space-y-6">
+      <header className="flex flex-wrap items-end justify-between gap-4">
+        <div className="min-w-0">
+          <h1 className="text-xl font-semibold">Challenges</h1>
+          <p className="mt-1 text-sm text-muted">
+            {list.data
+              ? all.length === 0
+                ? 'Race friends on one daily habit for 7 to 100 days.'
+                : `You're in ${all.length} ${all.length === 1 ? 'challenge' : 'challenges'}, ${active} active right now.`
+              : ' '}
+          </p>
+        </div>
+        <button onClick={() => setShowForm(true)} className="btn btn-primary">
           <Plus size={16} aria-hidden /> New challenge
         </button>
       </header>
 
-      <Card title="Join with an invite code" icon={Users}>
-        <form onSubmit={handleJoin} className="flex flex-wrap gap-2">
-          <label htmlFor="invite" className="sr-only">Invite code</label>
-          <input
-            id="invite" value={code} onChange={(e) => setCode(e.target.value)} placeholder="LEETCODE"
-            className="flex-1 rounded-md border border-line bg-bg px-3 py-2 text-sm uppercase outline-none focus:border-link"
-          />
-          <button disabled={!code.trim()} className="rounded-md border border-line px-4 py-2 text-sm hover:bg-surface-2 disabled:opacity-50">Join</button>
-        </form>
-        <FieldError message={joinError} />
-      </Card>
+      <div className="grid grid-cols-1 items-start gap-5 xl:grid-cols-[minmax(0,1fr)_320px] 2xl:grid-cols-[minmax(0,1fr)_380px]">
+        <aside className="space-y-5 xl:order-2" aria-label="Join and how it works">
+          <section className="panel" aria-labelledby="join-title">
+            <h2 id="join-title" className="text-base font-semibold">Join with a code</h2>
+            <p className="mt-1 text-sm text-muted">A friend can find the code on their challenge page.</p>
+            <form onSubmit={handleJoin} className="mt-4 flex gap-2" noValidate>
+              <label htmlFor="invite" className="sr-only">Invite code</label>
+              <input
+                id="invite" value={code} onChange={(e) => setCode(e.target.value)} placeholder="LEETCODE"
+                aria-invalid={Boolean(joinError)} aria-describedby="invite-error" autoComplete="off" spellCheck={false}
+                className="field min-w-0 flex-1 font-mono uppercase tracking-[0.15em] placeholder:tracking-[0.15em]"
+              />
+              <button disabled={!code.trim() || joining} className="btn btn-secondary h-10">{joining ? 'Joining...' : 'Join'}</button>
+            </form>
+            <FieldError id="invite-error" message={joinError} />
+          </section>
+          <section className="panel hidden xl:block" aria-labelledby="how-title">
+            <h2 id="how-title" className="text-base font-semibold">How challenges work</h2>
+            <ul className="mt-4 space-y-4 text-sm">
+              {[
+                ['One habit, every day', 'Everyone does the same daily habit for 7 to 100 days.'],
+                ['Your own tick counts', 'Joining adds the habit to your Today list. Tick it there.'],
+                ['A live leaderboard', 'Days done inside the dates decide the order.'],
+              ].map(([t, d]) => (
+                <li key={t} className="flex gap-3">
+                  <span className="mt-1.5 size-2 shrink-0 rounded-full bg-accent" aria-hidden />
+                  <div><p className="font-medium">{t}</p><p className="mt-0.5 text-muted">{d}</p></div>
+                </li>
+              ))}
+            </ul>
+          </section>
+        </aside>
+        <div className="min-w-0 space-y-5 xl:order-1">
+        <div className="flex gap-6 border-b border-line" role="tablist" aria-label="Filter by status">
+          {TABS.map((t) => {
+            const on = status === t.value;
+            return (
+              <button
+                key={t.label} role="tab" aria-selected={on} onClick={() => setStatus(t.value)}
+                className={`-mb-px flex items-center gap-2 whitespace-nowrap border-b-2 pb-3 text-sm font-medium transition-colors ${on ? 'border-fg text-fg' : 'border-transparent text-nav hover:text-fg'}`}
+              >
+                {t.label}
+                {list.data && <span className="num text-faint">{count(t.value)}</span>}
+              </button>
+            );
+          })}
+        </div>
 
-      <div className="flex gap-2" role="group" aria-label="Filter by status">
-        {FILTERS.map((f) => (
-          <button
-            key={f.label} onClick={() => setStatus(f.value)} aria-pressed={status === f.value}
-            className={`rounded-full border px-3 py-1 text-sm ${status === f.value ? 'border-link text-fg' : 'border-line text-muted hover:text-fg'}`}
-          >
-            {f.label}
-          </button>
-        ))}
+        {list.loading && !list.data ? (
+          <div className="panel"><Spinner label="Loading challenges" /></div>
+        ) : list.error ? (
+          <ErrorMessage error={list.error} onRetry={list.reload} />
+        ) : rows.length === 0 ? (
+          <EmptyState title={status ? `No ${STATUS_TEXT[status].toLowerCase()} challenges` : 'No challenges yet'}>
+            Create one, or ask a friend for their invite code.
+          </EmptyState>
+        ) : (
+          <div className="panel p-2">
+            <div className="hidden grid-cols-[minmax(0,1fr)_130px_70px_160px_90px_16px] gap-5 px-4 pb-2 pt-3 text-xs text-faint lg:grid" aria-hidden>
+              <span>Challenge</span><span>Dates</span><span className="text-right">Members</span><span>Your progress</span><span>Status</span><span />
+            </div>
+            <ul>
+              {rows.map((c) => {
+                const pct = c.durationDays ? Math.min(100, ((c.myProgress ?? 0) / c.durationDays) * 100) : 0;
+                return (
+                  <li key={c.id}>
+                    <Link
+                      to={`/challenges/${c.id}`}
+                      className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-2 rounded-2xl px-4 py-4 transition-colors hover:bg-surface-2 lg:grid-cols-[minmax(0,1fr)_130px_70px_160px_90px_16px] lg:gap-5"
+                    >
+                      <div className="min-w-0">
+                        <p className="truncate font-medium">{c.title}</p>
+                        <p className="truncate text-xs text-faint">{c.habitTitle}</p>
+                      </div>
+                      <div className="num hidden text-sm lg:block">
+                        <p>{formatShort(c.startDate)} – {formatShort(c.endDate)}</p>
+                        <p className="text-xs text-faint">{whenText(c)}</p>
+                      </div>
+                      <p className="num hidden text-right text-sm lg:block">{c.participantCount}</p>
+                      <div className="col-span-2 row-start-2 lg:col-span-1 lg:row-start-auto">
+                        <div className="num mb-1.5 flex justify-between text-xs text-faint">
+                          <span className="lg:hidden">{whenText(c)} · {c.participantCount} {c.participantCount === 1 ? 'member' : 'members'}</span>
+                          <span className="ml-auto"><span className="text-fg">{c.myProgress ?? 0}</span> of {c.durationDays} days</span>
+                        </div>
+                        <div className="track" role="progressbar" aria-label={`Your progress in ${c.title}`} aria-valuenow={c.myProgress ?? 0} aria-valuemin={0} aria-valuemax={c.durationDays}>
+                          <span style={{ width: `${pct}%` }} />
+                        </div>
+                      </div>
+                      <span className={`pill ${STATUS_PILL[c.status]} justify-self-end lg:justify-self-start`}>{STATUS_TEXT[c.status]}</span>
+                      <ChevronRight size={16} className="hidden text-faint lg:block" aria-hidden />
+                    </Link>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+        )}
+        </div>
       </div>
-
-      {list.loading && !list.data ? (
-        <Spinner />
-      ) : list.error ? (
-        <ErrorMessage error={list.error} onRetry={list.reload} />
-      ) : list.data.challengeList.length === 0 ? (
-        <EmptyState title="No challenges here yet">Create one, or ask a friend for their invite code.</EmptyState>
-      ) : (
-        <ul className="grid gap-4 sm:grid-cols-2">
-          {list.data.challengeList.map((c) => (
-            <li key={c.id}>
-              <Link to={`/challenges/${c.id}`} className="block rounded-xl border border-line bg-surface p-5 hover:border-muted">
-                <div className="flex items-start justify-between gap-2">
-                  <p className="flex items-center gap-2 font-medium"><Trophy size={16} className="text-warn" aria-hidden /> {c.title}</p>
-                  <span className="rounded-full border border-line px-2 py-0.5 text-xs text-muted">{c.status.toLowerCase()}</span>
-                </div>
-                <p className="mt-1 text-xs text-muted">
-                  {c.habitTitle} · {formatShort(c.startDate)} to {formatShort(c.endDate)} · {c.participantCount} joined
-                </p>
-                <ProgressBar value={c.myProgress ?? 0} max={c.durationDays} />
-              </Link>
-            </li>
-          ))}
-        </ul>
-      )}
 
       {showForm && (
         <ChallengeFormModal

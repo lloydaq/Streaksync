@@ -13,6 +13,7 @@ import { authRouter } from './routes/auth.js';
 import { meRouter } from './routes/me.js';
 import { habitsRouter } from './routes/habits.js';
 import { exportRouter } from './routes/export.js';
+import { publicRouter } from './routes/public.js';
 import { mountGraphQL } from './graphql/index.js';
 import './events/index.js'; // registers the checkin:done listeners
 
@@ -45,6 +46,7 @@ export async function createApp({ httpServer } = {}) {
   app.use('/api/me', meRouter);
   app.use('/api/habits', habitsRouter);
   app.use('/api/export', exportRouter);
+  app.use('/api/public', publicRouter);
   app.use('/api', notFoundHandler);
 
   // GraphQL API (single endpoint)

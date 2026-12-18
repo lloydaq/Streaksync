@@ -37,41 +37,41 @@ export default function ChallengeFormModal({ today, onClose, onCreated }) {
     }
   }
 
-  const input = 'w-full rounded-md border border-line bg-bg px-3 py-2 text-sm outline-none focus:border-link';
+  const input = 'field';
   return (
     <Modal title="New challenge" onClose={onClose}>
-      <form onSubmit={handleSubmit} className="space-y-3" noValidate>
+      <form onSubmit={handleSubmit} className="space-y-4" noValidate>
         <div>
-          <label htmlFor="c-title" className="mb-1 block text-sm">Title</label>
+          <label htmlFor="c-title" className="label">Title</label>
           <input id="c-title" className={input} value={form.title} onChange={set('title')} placeholder="30 Days LeetCode" autoFocus />
           <FieldError message={errors.title} />
         </div>
         <div>
-          <label htmlFor="c-habit" className="mb-1 block text-sm">Daily habit everyone does</label>
+          <label htmlFor="c-habit" className="label">Daily habit everyone does</label>
           <input id="c-habit" className={input} value={form.habitTitle} onChange={set('habitTitle')} placeholder="Solve one problem" />
           <FieldError message={errors.habitTitle} />
         </div>
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid grid-cols-2 gap-4">
           <div>
-            <label htmlFor="c-start" className="mb-1 block text-sm">Starts</label>
+            <label htmlFor="c-start" className="label">Starts</label>
             <input id="c-start" type="date" className={input} value={form.startDate} onChange={set('startDate')} />
             <FieldError message={errors.startDate} />
           </div>
           <div>
-            <label htmlFor="c-days" className="mb-1 block text-sm">Days (7 to 100)</label>
+            <label htmlFor="c-days" className="label">Days (7 to 100)</label>
             <input id="c-days" type="number" min="7" max="100" className={input} value={form.durationDays} onChange={set('durationDays')} />
             <FieldError message={errors.durationDays} />
           </div>
         </div>
         <div>
-          <label htmlFor="c-desc" className="mb-1 block text-sm">Description (optional)</label>
+          <label htmlFor="c-desc" className="label">Description (optional)</label>
           <textarea id="c-desc" rows={2} className={input} value={form.description} onChange={set('description')} />
           <FieldError message={errors.description} />
         </div>
         <FieldError message={errors.form} />
-        <div className="flex justify-end gap-2 pt-2">
-          <button type="button" onClick={onClose} className="rounded-md px-3 py-2 text-sm text-muted hover:text-fg">Cancel</button>
-          <button disabled={saving} className="rounded-md bg-accent px-4 py-2 text-sm font-medium text-white hover:bg-accent-hover disabled:opacity-60">
+        <div className="flex justify-end gap-2 pt-3">
+          <button type="button" onClick={onClose} className="btn btn-ghost">Cancel</button>
+          <button disabled={saving} className="btn btn-primary">
             {saving ? 'Creating...' : 'Create challenge'}
           </button>
         </div>

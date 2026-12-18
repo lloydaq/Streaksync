@@ -7,7 +7,7 @@ const HeatmapTooltip = forwardRef(function HeatmapTooltip(_props, ref) {
     <div
       ref={ref}
       role="tooltip"
-      className="pointer-events-none fixed left-0 top-0 z-30 hidden whitespace-nowrap rounded-md border border-line bg-surface-2 px-2 py-1 text-xs shadow-lg"
+      className="num pointer-events-none fixed left-0 top-0 z-30 hidden whitespace-nowrap rounded-lg bg-raised px-2.5 py-1.5 text-xs shadow-[0_8px_24px_rgba(0,0,0,0.5)]"
     />
   );
 });

@@ -1,27 +1,25 @@
-import { CalendarDays, ChevronLeft, ChevronRight } from 'lucide-react';
+import { ChevronLeft, ChevronRight } from 'lucide-react';
 import Card from '../ui/Card.jsx';
 import HeatmapGrid from './HeatmapGrid.jsx';
 import HeatmapLegend from './HeatmapLegend.jsx';
 import { Spinner, ErrorMessage } from '../ui/Feedback.jsx';
 
 // Composition: Card + year navigation + grid + legend. The parent owns the year in the URL.
-export default function YearHeatmap({ year, thisYear, today, query, onYearChange }) {
+export default function YearHeatmap({ year, thisYear, today, query, onYearChange, title }) {
   const { data, error, loading, reload } = query;
   const heatmap = data?.heatmap;
+
   return (
     <Card
-      title="Year heatmap"
-      icon={CalendarDays}
+      title={title ?? `Your ${year}`}
+      meta={heatmap ? `Active on ${heatmap.activeDays} of ${heatmap.daysSoFar} days` : null}
       action={
-        <div className="flex items-center gap-1 text-sm">
-          <button onClick={() => onYearChange(year - 1)} className="rounded p-1 text-muted hover:text-fg" aria-label="Previous year">
+        <div className="-mr-2 flex items-center" role="group" aria-label="Choose year">
+          <button onClick={() => onYearChange(year - 1)} className="btn btn-icon" aria-label={`Show ${year - 1}`}>
             <ChevronLeft size={18} />
           </button>
-          <span className="w-12 text-center font-medium">{year}</span>
-          <button
-            onClick={() => onYearChange(year + 1)} disabled={year >= thisYear}
-            className="rounded p-1 text-muted hover:text-fg disabled:opacity-30" aria-label="Next year"
-          >
+          <span className="num w-12 text-center text-sm font-medium" aria-live="polite">{year}</span>
+          <button onClick={() => onYearChange(year + 1)} disabled={year >= thisYear} className="btn btn-icon" aria-label={`Show ${year + 1}`}>
             <ChevronRight size={18} />
           </button>
         </div>
@@ -34,11 +32,9 @@ export default function YearHeatmap({ year, thisYear, today, query, onYearChange
       ) : (
         <>
           <HeatmapGrid heatmap={heatmap} today={today} />
-          <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
-            <p className="text-sm text-muted">
-              Active on <span className="font-medium text-fg">{heatmap.activeDays}</span> of {heatmap.daysSoFar} days
-            </p>
-            <HeatmapLegend />
+          <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
+            <p className="text-xs text-faint">Each square is one day, shaded by the share of habits done. Hover a day for details.</p>
+            <HeatmapLegend showFreeze={heatmap.frozenDays?.length > 0} />
           </div>
         </>
       )}

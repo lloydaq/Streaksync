@@ -1,17 +1,18 @@
 // Passing data using children: <Card title="Today's habits">...any body...</Card>
-export default function Card({ title, icon: Icon, action, className = '', children }) {
+// A panel is one lightness step above the ground: no border, no shadow, no icon in the title.
+export default function Card({ title, meta, action, className = '', children, as: Tag = 'section' }) {
   return (
-    <section className={`rounded-xl border border-line bg-surface p-5 ${className}`}>
-      {(title || action) && (
-        <header className="mb-4 flex items-center justify-between gap-3">
-          <h2 className="flex items-center gap-2 text-base font-semibold">
-            {Icon && <Icon size={18} className="text-link" aria-hidden />}
-            {title}
-          </h2>
+    <Tag className={`panel ${className}`}>
+      {(title || action || meta) && (
+        <header className="mb-4 flex min-h-9 items-center justify-between gap-3">
+          <div className="flex min-w-0 items-baseline gap-2">
+            {title && <h2 className="text-base font-semibold">{title}</h2>}
+            {meta && <span className="num truncate text-sm text-faint">{meta}</span>}
+          </div>
           {action}
         </header>
       )}
       {children}
-    </section>
+    </Tag>
   );
 }

@@ -27,3 +27,11 @@ export const archive = (id, userId, today) =>
   habits().updateOne({ _id: id, userId, archivedOn: null }, { $set: { archivedOn: today } });
 
 export const deleteHabit = (id) => habits().deleteOne({ _id: id });
+
+export const updateHabit = (id, userId, set) =>
+  habits().findOneAndUpdate({ _id: id, userId }, { $set: set }, { returnDocument: 'after' });
+
+// One bulkWrite: habit i in the list gets order i. The userId in every filter means a list
+// with someone else's id changes nothing for them.
+export const setOrder = (userId, ids) =>
+  habits().bulkWrite(ids.map((_id, order) => ({ updateOne: { filter: { _id, userId }, update: { $set: { order } } } })), { ordered: false });

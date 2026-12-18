@@ -1,13 +1,23 @@
 // Stateless component: props in, markup out.
+// Without a GitHub picture, each person gets their initials on a dark tint of their own hue,
+// taken from their login so it stays the same everywhere.
+function hueFor(text) {
+  let h = 0;
+  for (const ch of text) h = (h * 31 + ch.charCodeAt(0)) % 360;
+  return h;
+}
+
 export default function Avatar({ user, size = 36 }) {
-  const initials = (user?.name || user?.login || '?').split(/\s+/).map((p) => p[0]).join('').slice(0, 2).toUpperCase();
+  const label = user?.name || user?.login || '?';
+  const initials = label.split(/\s+/).map((p) => p[0]).join('').slice(0, 2).toUpperCase();
   if (user?.avatarUrl) {
-    return <img src={user.avatarUrl} alt="" width={size} height={size} className="rounded-full border border-line" />;
+    return <img src={user.avatarUrl} alt="" width={size} height={size} className="shrink-0 rounded-full bg-surface-2" style={{ width: size, height: size }} />;
   }
+  const hue = hueFor(user?.login || label);
   return (
     <span
-      className="inline-grid place-items-center rounded-full border border-line bg-heat-1 font-semibold text-heat-4"
-      style={{ width: size, height: size, fontSize: size * 0.38 }}
+      className="inline-grid shrink-0 place-items-center rounded-full font-semibold"
+      style={{ width: size, height: size, fontSize: Math.round(size * 0.38), background: `hsl(${hue} 28% 20%)`, color: `hsl(${hue} 70% 82%)` }}
       aria-hidden
     >
       {initials}

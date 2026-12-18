@@ -25,6 +25,8 @@ type Dashboard {
   scheduledToday: Int!
   currentStreak: Int!
   longestStreak: Int!
+  "streak freezes banked: one per 7 days in a row, at most 2"
+  freezes: Int!
 }
 
 type HeatmapDay {
@@ -43,6 +45,8 @@ type Heatmap {
   "365 or 366 for a past year, or the days so far this year"
   daysSoFar: Int!
   days: [HeatmapDay!]!
+  "missed days that a streak freeze covered"
+  frozenDays: [LocalDate!]!
 }
 
 type Participant {

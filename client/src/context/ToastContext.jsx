@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useState } from 'react';
+import { Check, CircleAlert } from 'lucide-react';
 
 const ToastContext = createContext(() => {});
 
@@ -11,14 +12,15 @@ export function ToastProvider({ children }) {
     setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), 4000);
   }, []);
 
-  const tones = { info: 'border-line', success: 'border-link', error: 'border-danger' };
   return (
     <ToastContext.Provider value={showToast}>
       {children}
-      <div className="fixed bottom-4 right-4 z-50 flex flex-col gap-2" role="status" aria-live="polite">
+      <div className="fixed inset-x-4 bottom-20 z-50 flex flex-col items-center gap-2 sm:inset-x-auto sm:bottom-6 sm:right-6 sm:items-end" role="status" aria-live="polite">
         {toasts.map((t) => (
-          <div key={t.id} className={`rounded-lg border-l-4 ${tones[t.tone]} bg-surface-2 px-4 py-3 text-sm shadow-lg`}>
-            {t.message}
+          <div key={t.id} className="flex max-w-sm items-center gap-2.5 rounded-2xl bg-raised px-4 py-3 text-sm shadow-[0_12px_32px_rgba(0,0,0,0.5)]">
+            {t.tone === 'success' && <Check size={16} className="shrink-0 text-accent" aria-hidden />}
+            {t.tone === 'error' && <CircleAlert size={16} className="shrink-0 text-danger" aria-hidden />}
+            <span>{t.message}</span>
           </div>
         ))}
       </div>

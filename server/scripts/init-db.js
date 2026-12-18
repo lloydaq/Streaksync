@@ -23,6 +23,7 @@ export const validators = {
       timezone: { bsonType: 'string' },
       tokenVersion: { bsonType: 'number', minimum: 0 },
       isDemo: { bsonType: 'bool' },
+      publicProfile: { bsonType: 'bool' },
       lastGithubSyncAt: { bsonType: 'date' },
       createdAt: { bsonType: 'date' },
       updatedAt: { bsonType: 'date' },
@@ -42,8 +43,9 @@ export const validators = {
         bsonType: 'object',
         required: ['kind'],
         properties: {
-          kind: { enum: ['daily', 'weekdays'] },
+          kind: { enum: ['daily', 'weekdays', 'weekly'] },
           days: { bsonType: 'array', items: { bsonType: 'number', minimum: 0, maximum: 6 } },
+          timesPerWeek: { bsonType: 'number', minimum: 1, maximum: 6 },
         },
       },
       githubMinContributions: { bsonType: 'number', minimum: 1 },
