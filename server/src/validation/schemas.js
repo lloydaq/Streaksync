@@ -66,6 +66,8 @@ export const loginParams = z.object({ login: z.string().regex(/^[A-Za-z0-9-]{1,3
 export const userSearchQuery = z.object({
   q: z.string('Type something to search for').trim().min(1, 'Type something to search for').max(39, 'Keep it under 40 characters'),
 });
+// POST /api/me/notifications/read   Mark seen up to this time (the newest notification the list showed).
+export const notificationsRead = z.strictObject({ upTo: z.iso.datetime({ offset: true }).transform((t) => new Date(t)).optional() });
 export const yearQuery = z.object({ year: z.coerce.number().int().min(2000).max(2100).optional() });
 
 export const demoLogin = z.strictObject({ who: z.enum(['demo', 'friend']).optional().default('demo') });

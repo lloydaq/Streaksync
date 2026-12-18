@@ -619,6 +619,98 @@ describe('GraphQL API', () => {
   });
 });
 
+describe('notifications', () => {
+  // A fresh seed, so these tests don't depend on what the earlier ones followed. The seed has
+  // demo-friend -> demo (seen three days ago) and arjun-lifts -> demo (new, two hours ago).
+  const users = {};
+  const notes = () => db.collection('notifications');
+  const list = (agent = demoAgent) => agent.get('/api/me/notifications').expect(200).then((r) => r.body);
+  const unread = (agent = demoAgent) => agent.get('/api/me/notifications/unread-count').expect(200).then((r) => r.body.unread);
+
+  beforeAll(async () => {
+    await initDb.seedDemo(db);
+    await demoAgent.post('/api/auth/demo').send({}).expect(204);
+    await friendAgent.post('/api/auth/demo').send({ who: 'friend' }).expect(204);
+    for (const login of ['demo', 'demo-friend', 'arjun-lifts']) users[login] = await db.collection('users').findOne({ login });
+    users.nina = { _id: new ObjectId(), login: 'nina-new', name: 'Nina', timezone: 'UTC', tokenVersion: 0, isDemo: true, publicProfile: true, createdAt: new Date() };
+    await db.collection('users').insertOne(users.nina);
+  });
+
+  it('the seed gives demo one new and one seen notification, newest first', async () => {
+    const body = await list();
+    expect(body.unread).toBe(1);
+    expect(body.items.map((n) => [n.actor.login, n.read, n.type])).toEqual([['arjun-lifts', false, 'follow'], ['demo-friend', true, 'follow']]);
+    // demo follows demo-friend back but not arjun: that is the Follow back button.
+    expect(body.items.map((n) => n.isFollowing)).toEqual([false, true]);
+    expect(Object.keys(body.items[0]).sort()).toEqual(['actor', 'createdAt', 'id', 'isFollowing', 'read', 'type']);
+    expect(Object.keys(body.items[0].actor).sort()).toEqual(['avatarUrl', 'id', 'login', 'name']);
+  });
+
+  it('the database enforces the shape and one notification per follower', async () => {
+    await expect(notes().insertOne({ userId: users.demo._id, type: 'like', actorId: users.nina._id, createdAt: new Date(), readAt: null })).rejects.toMatchObject({ code: 121 });
+    const dup = { userId: users.demo._id, type: 'follow', actorId: users['arjun-lifts']._id, createdAt: new Date(), readAt: null };
+    await expect(notes().insertOne(dup)).rejects.toMatchObject({ code: 11000 });
+  });
+
+  it('a new follow notifies them, and an unfollow before they look takes it back', async () => {
+    await demoAgent.put('/api/me/following/nina-new').expect(200);
+    const n = await notes().findOne({ userId: users.nina._id });
+    expect(n).toMatchObject({ type: 'follow', actorId: users.demo._id, readAt: null });
+    await demoAgent.put('/api/me/following/nina-new').expect(200); // idempotent: still one
+    expect(await notes().countDocuments({ userId: users.nina._id })).toBe(1);
+    await demoAgent.delete('/api/me/following/nina-new').expect(200);
+    expect(await notes().countDocuments({ userId: users.nina._id })).toBe(0);
+    await demoAgent.put('/api/me/following/nina-new').expect(200); // a real new follow: notified again
+    expect(await notes().countDocuments({ userId: users.nina._id, readAt: null })).toBe(1);
+  });
+
+  it('following again after they have seen it is not news: no new notification', async () => {
+    expect(await unread(friendAgent)).toBe(0); // demo -> demo-friend was seen in the seed
+    await demoAgent.delete('/api/me/following/demo-friend').expect(200);
+    await demoAgent.put('/api/me/following/demo-friend').expect(200);
+    expect(await unread(friendAgent)).toBe(0);
+    expect(await notes().countDocuments({ userId: users['demo-friend']._id })).toBe(1);
+  });
+
+  it('a seen notification is hidden while the follow is gone, and back when they follow again', async () => {
+    await friendAgent.delete('/api/me/following/demo').expect(200);
+    expect((await list()).items.map((n) => n.actor.login)).toEqual(['arjun-lifts']);
+    await friendAgent.put('/api/me/following/demo').expect(200);
+    const body = await list();
+    expect(body.items.map((n) => n.actor.login)).toEqual(['arjun-lifts', 'demo-friend']);
+    expect(body.unread).toBe(1);
+  });
+
+  it('someone with a private profile is shown without their name', async () => {
+    await db.collection('users').updateOne({ _id: users['arjun-lifts']._id }, { $set: { publicProfile: false } });
+    const body = await list();
+    expect(body.items[0]).toMatchObject({ actor: null, isFollowing: false, read: false });
+    expect(JSON.stringify(body)).not.toContain('arjun');
+    expect(body.unread).toBe(1);
+    await db.collection('users').updateOne({ _id: users['arjun-lifts']._id }, { $set: { publicProfile: true } });
+  });
+
+  it('marking read only covers what the list showed', async () => {
+    const [newest] = (await list()).items;
+    const before = new Date(new Date(newest.createdAt).getTime() - 1).toISOString();
+    expect((await demoAgent.post('/api/me/notifications/read').send({ upTo: before }).expect(200)).body).toEqual({ unread: 1 });
+    expect((await demoAgent.post('/api/me/notifications/read').send({ upTo: newest.createdAt }).expect(200)).body).toEqual({ unread: 0 });
+    expect((await list()).items.every((n) => n.read)).toBe(true);
+    // No upTo means "everything until now", and marking again is harmless.
+    await demoAgent.post('/api/me/notifications/read').send({}).expect(200);
+    expect(await unread()).toBe(0);
+  });
+
+  it('checks its input and needs you signed in', async () => {
+    const bad = await demoAgent.post('/api/me/notifications/read').send({ upTo: 'yesterday' }).expect(400);
+    expect(bad.body.error.code).toBe('VALIDATION_FAILED');
+    await demoAgent.post('/api/me/notifications/read').send({ upTo: new Date().toISOString(), all: true }).expect(400);
+    await request(app).get('/api/me/notifications').expect(401);
+    await request(app).get('/api/me/notifications/unread-count').expect(401);
+    await request(app).post('/api/me/notifications/read').send({}).expect(401);
+  });
+});
+
 // Last, because it deletes the demo users the other tests sign in as.
 describe('demo data cleanup', () => {
   it('removing the demo data also removes every follow that touches a demo user', async () => {
@@ -627,5 +719,12 @@ describe('demo data cleanup', () => {
     expect(await db.collection('follows').countDocuments({})).toBeGreaterThan(1);
     await initDb.removeDemoData(db);
     expect(await db.collection('follows').find({}).toArray()).toEqual([expect.objectContaining({ _id: real._id })]);
+  });
+
+  it('and every notification that touches a demo user', async () => {
+    await initDb.seedDemo(db);
+    expect(await db.collection('notifications').countDocuments({})).toBeGreaterThan(0);
+    await initDb.removeDemoData(db);
+    expect(await db.collection('notifications').countDocuments({})).toBe(0);
   });
 });

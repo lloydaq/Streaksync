@@ -2,6 +2,7 @@
 // The privacy rule everywhere: a user is visible to you if their profile is public, or it is you.
 import { findUserByLogin, searchPublicUsers } from '../repos/users.js';
 import * as followsRepo from '../repos/follows.js';
+import * as notificationsRepo from '../repos/notifications.js';
 import { userStreaks } from '../services/stats.js';
 import { suggestionsFor } from '../services/suggestions.js';
 import { HttpError } from '../errors.js';
@@ -38,13 +39,26 @@ export async function followSummary(owner, viewer) {
   return { followerCount, followingCount, isFollowing, followsYou };
 }
 
+// The follow has already happened by the time we notify, so a notification that fails to save
+// is logged and the follow still succeeds.
+async function tellThem(fn) {
+  try {
+    await fn();
+  } catch (err) {
+    console.warn('[notifications] could not save:', err.message);
+  }
+}
+
 // PUT /api/me/following/:login   Idempotent: following twice is still one follow.
 export async function follow(req, res) {
   const target = await findUserByLogin(req.valid.params.login);
   if (sameUser(target, req.user)) throw new HttpError(400, 'CANNOT_FOLLOW_SELF', "You can't follow yourself");
   if (!isVisible(target, req.user)) throw hiddenProfile();
   const created = await followsRepo.follow(req.user._id, target._id);
-  if (created) bus.emit('user:followed', { user: req.user, target });
+  if (created) {
+    bus.emit('user:followed', { user: req.user, target });
+    await tellThem(() => notificationsRepo.addFollow(target._id, req.user._id));
+  }
   res.json({ following: true, followerCount: await followsRepo.countFollowers(target._id) });
 }
 
@@ -56,7 +70,10 @@ export async function unfollow(req, res) {
   const target = await findUserByLogin(req.valid.params.login);
   const removed = target ? await followsRepo.unfollow(req.user._id, target._id) : false;
   if (!target || (!isVisible(target, req.user) && !removed)) throw hiddenProfile();
-  if (removed) bus.emit('user:unfollowed', { user: req.user, target });
+  if (removed) {
+    bus.emit('user:unfollowed', { user: req.user, target });
+    await tellThem(() => notificationsRepo.removeUnreadFollow(target._id, req.user._id));
+  }
   res.json({ following: false, followerCount: await followsRepo.countFollowers(target._id) });
 }
 

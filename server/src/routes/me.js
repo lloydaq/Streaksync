@@ -1,9 +1,10 @@
 import { Router } from 'express';
 import { requireAuth } from '../middleware/requireAuth.js';
 import { validate } from '../middleware/validate.js';
-import { mePatch, loginParams } from '../validation/schemas.js';
+import { mePatch, loginParams, notificationsRead } from '../validation/schemas.js';
 import * as me from '../controllers/me.js';
 import * as social from '../controllers/social.js';
+import * as notifications from '../controllers/notifications.js';
 
 export const meRouter = Router();
 meRouter.use(requireAuth);
@@ -14,3 +15,6 @@ meRouter.get('/following', social.myFollowing);
 meRouter.get('/suggestions', social.suggestions);
 meRouter.put('/following/:login', validate({ params: loginParams }), social.follow);
 meRouter.delete('/following/:login', validate({ params: loginParams }), social.unfollow);
+meRouter.get('/notifications', notifications.list);
+meRouter.get('/notifications/unread-count', notifications.unreadCount);
+meRouter.post('/notifications/read', validate({ body: notificationsRead }), notifications.markRead);

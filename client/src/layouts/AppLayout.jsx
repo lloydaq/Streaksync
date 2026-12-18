@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router';
-import { CalendarCheck, Trophy, Info, LogOut, UserRound, Users, Settings, Flame, Keyboard } from 'lucide-react';
+import { CalendarCheck, Trophy, Info, LogOut, UserRound, Users, Settings, Flame, Keyboard, Bell } from 'lucide-react';
 import { useAuth } from '../context/AuthContext.jsx';
 import { StatsProvider, useStats } from '../context/StatsContext.jsx';
 import Avatar from '../components/ui/Avatar.jsx';
@@ -10,6 +10,8 @@ import { Skeleton } from '../components/ui/Skeleton.jsx';
 import { useEveningReminder } from '../lib/reminder.js';
 import { isTyping } from '../lib/keys.js';
 import GlassTabBar from '../components/GlassTabBar.jsx';
+import NotificationBell, { badgeText, bellLabel } from '../components/NotificationBell.jsx';
+import { NotificationsProvider, useNotifications } from '../context/NotificationsContext.jsx';
 
 const navFor = (user) => [
   { to: '/', label: 'Today', icon: CalendarCheck, end: true },
@@ -17,6 +19,8 @@ const navFor = (user) => [
   { to: `/u/${user.login}`, label: 'Profile', icon: UserRound },
   // The phone tab bar keeps five tabs; Friends is reached from Today and your profile there.
   { to: '/friends', label: 'Friends', icon: Users, sidebarOnly: true },
+  // On a phone the bell sits in the top bar instead.
+  { to: '/notifications', label: 'Notifications', icon: Bell, sidebarOnly: true, badge: true },
   { to: '/settings', label: 'Settings', icon: Settings },
   { to: '/about', label: 'About', icon: Info },
 ];
@@ -34,6 +38,7 @@ const SHORTCUTS = [
   ['G then T', 'Go to Today'],
   ['G then C', 'Go to Challenges'],
   ['G then F', 'Go to Find friends'],
+  ['G then N', 'Go to Notifications'],
   ['/', 'Search people (on Find friends)'],
   ['?', 'Show these shortcuts'],
 ];
@@ -83,8 +88,16 @@ function StreakPill() {
   );
 }
 
+// The unread count beside Notifications in the sidebar.
+function SidebarBadge() {
+  const { unread } = useNotifications();
+  if (!unread) return null;
+  return <span key={unread} className="notif-badge ml-auto" aria-hidden>{badgeText(unread)}</span>;
+}
+
 function Shell({ children }) {
   const { user, logout } = useAuth();
+  const { unread } = useNotifications();
   const navigate = useNavigate();
   const location = useLocation();
   const NAV = navFor(user);
@@ -105,9 +118,9 @@ function Shell({ children }) {
         pendingG = true;
         clearTimeout(timer);
         timer = setTimeout(() => (pendingG = false), 1000);
-      } else if (pendingG && (e.key === 't' || e.key === 'c' || e.key === 'f')) {
+      } else if (pendingG && ['t', 'c', 'f', 'n'].includes(e.key)) {
         pendingG = false;
-        navigate({ t: '/', c: '/challenges', f: '/friends' }[e.key]);
+        navigate({ t: '/', c: '/challenges', f: '/friends', n: '/notifications' }[e.key]);
       }
     }
     document.addEventListener('keydown', onKey);
@@ -138,9 +151,10 @@ function Shell({ children }) {
           <Logo /> StreakSync
         </NavLink>
         <nav className="flex flex-col gap-0.5" aria-label="Main">
-          {NAV.map(({ to, label, icon: Icon, end }) => (
-            <NavLink key={to} to={to} end={end} className={sideLink}>
+          {NAV.map(({ to, label, icon: Icon, end, badge }) => (
+            <NavLink key={to} to={to} end={end} className={sideLink} aria-label={badge ? bellLabel(unread) : undefined}>
               <Icon size={17} aria-hidden /> {label}
+              {badge && <SidebarBadge />}
             </NavLink>
           ))}
         </nav>
@@ -169,6 +183,7 @@ function Shell({ children }) {
           </NavLink>
           <div className="ml-auto flex items-center gap-1">
             <StreakPill />
+            <NotificationBell />
             <button onClick={handleLogout} className="btn btn-icon size-11" aria-label="Sign out" title="Sign out"><LogOut size={17} /></button>
           </div>
         </div>
@@ -202,9 +217,13 @@ function Shell({ children }) {
 // The shell shares today's stats with every screen inside it. Routes render through <Outlet />;
 // a page that can also be seen signed out (a public profile) passes itself as children.
 export default function AppLayout({ children }) {
+  const { user } = useAuth();
+  const { pathname } = useLocation();
   return (
     <StatsProvider>
-      <Shell>{children}</Shell>
+      <NotificationsProvider key={user.login} onPage={pathname === '/notifications'}>
+        <Shell>{children}</Shell>
+      </NotificationsProvider>
     </StatsProvider>
   );
 }

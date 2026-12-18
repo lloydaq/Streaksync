@@ -11,3 +11,4 @@ client/qa/out/
 client/qa/.dist/
 client/qa/.dist-loading/
 client/qa/.dist-social/
+client/qa/.dist-notifications/

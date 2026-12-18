@@ -267,3 +267,29 @@ a, button, input, label { -webkit-tap-highlight-color: transparent; touch-action
 .people-row { display: grid; grid-template-rows: 1fr; transition: grid-template-rows 240ms cubic-bezier(0.2, 0.7, 0.3, 1), opacity 160ms ease; }
 .people-row__inner { min-height: 0; overflow: hidden; }
 .people-row[data-leaving="true"] { grid-template-rows: 0fr; opacity: 0; pointer-events: none; }
+
+/* ---------- Notifications ---------- */
+/* The bell's count: a small accent pill that pops in whenever the number changes. */
+.notif-badge {
+  display: grid; place-items: center; min-width: 17px; height: 17px; padding: 0 4px;
+  border-radius: 999px; background: var(--color-accent); color: #000;
+  font-size: 10.5px; font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums;
+  box-shadow: 0 0 0 2px var(--color-bg);
+  animation: notif-pop 420ms cubic-bezier(0.3, 1.6, 0.5, 1) backwards;
+}
+@keyframes notif-pop { from { transform: scale(0.2); opacity: 0; } 60% { opacity: 1; } to { transform: scale(1); } }
+/* The bell gives one short swing when something new arrives. */
+.bell-ring { transform-origin: 50% 2px; animation: bell-ring 700ms ease-in-out 1; }
+@keyframes bell-ring {
+  0%, 100% { transform: rotate(0); } 15% { transform: rotate(14deg); } 30% { transform: rotate(-12deg); }
+  45% { transform: rotate(8deg); } 60% { transform: rotate(-5deg); } 75% { transform: rotate(2deg); }
+}
+/* A notification you hadn't seen: a faint accent wash that fades over a few seconds. */
+.notif-new { background: color-mix(in srgb, var(--color-accent) 7%, transparent); animation: notif-settle 6s ease 1.2s forwards; }
+@keyframes notif-settle { to { background: color-mix(in srgb, var(--color-accent) 3%, transparent); } }
+/* What kind it is, as a little accent disc on the avatar's corner. */
+.notif-kind {
+  position: absolute; right: -2px; bottom: -2px; display: grid; place-items: center;
+  width: 18px; height: 18px; border-radius: 999px; background: var(--color-accent); color: #000;
+  box-shadow: 0 0 0 2px var(--color-surface);
+}

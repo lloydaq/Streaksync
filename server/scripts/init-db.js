@@ -104,6 +104,18 @@ export const validators = {
     additionalProperties: false,
     properties: { _id: objectId, followerId: objectId, followeeId: objectId, createdAt: { bsonType: 'date' } },
   },
+  // "Someone followed you". readAt is null until the person has seen it.
+  notifications: {
+    bsonType: 'object',
+    required: ['userId', 'type', 'actorId', 'createdAt', 'readAt'],
+    additionalProperties: false,
+    properties: {
+      _id: objectId, userId: objectId, actorId: objectId,
+      type: { enum: ['follow'] },
+      createdAt: { bsonType: 'date' },
+      readAt: { bsonType: ['date', 'null'] },
+    },
+  },
   meta: null,
 };
 
@@ -127,6 +139,11 @@ export const indexes = {
     { key: { followerId: 1, followeeId: 1 }, unique: true }, // one follow per pair: makes PUT idempotent
     { key: { followeeId: 1, createdAt: -1 } }, // someone's followers, newest first (and the count)
     { key: { followerId: 1, createdAt: -1 } }, // who someone follows, newest first (and the count)
+  ],
+  notifications: [
+    { key: { userId: 1, type: 1, actorId: 1 }, unique: true }, // one per follower: re-following never stacks them
+    { key: { userId: 1, createdAt: -1 } }, // the list, newest first
+    { key: { userId: 1, readAt: 1 } }, // the unread count on the bell
   ],
 };
 
@@ -164,6 +181,7 @@ export async function removeDemoData(db) {
   await db.collection('challenges').deleteMany({ ownerId: { $in: ids } });
   await db.collection('challenges').updateMany({}, { $pull: { participants: { userId: { $in: ids } } } });
   await db.collection('follows').deleteMany({ $or: [{ followerId: { $in: ids } }, { followeeId: { $in: ids } }] });
+  await db.collection('notifications').deleteMany({ $or: [{ userId: { $in: ids } }, { actorId: { $in: ids } }] });
   await db.collection('users').deleteMany({ _id: { $in: ids } });
   return ids.length;
 }
@@ -187,6 +205,15 @@ export async function seedDemo(db, { today: todayOverride } = {}) {
   // The demo users follow each other, so the follower lists and the Following card have someone in them.
   const follows = (demo.follows ?? []).map(([from, to]) => ({ followerId: userIds[from], followeeId: userIds[to], createdAt: now }));
   if (follows.length) await db.collection('follows').insertMany(follows);
+  // Every seeded follow has its notification: the ones in unreadNotifications are new (two hours ago),
+  // the rest were seen three days ago.
+  const unread = new Set((demo.unreadNotifications ?? []).map(([from, to]) => `${from}>${to}`));
+  const notes = (demo.follows ?? []).map(([from, to]) => {
+    const isNew = unread.has(`${from}>${to}`);
+    const at = new Date(now.getTime() - (isNew ? 2 : 72) * 3600_000);
+    return { userId: userIds[to], type: 'follow', actorId: userIds[from], createdAt: at, readAt: isNew ? null : at };
+  });
+  if (notes.length) await db.collection('notifications').insertMany(notes);
 
   const today = todayOverride ?? todayIn(demo.users[0].timezone);
   const start = addDays(today, -(demo.historyDays - 1));

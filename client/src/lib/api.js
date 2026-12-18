@@ -1,9 +1,10 @@
 import { track } from './activity.js';
 
 // Fetch wrapper for the REST API. Throws an Error that carries status, code and per-field messages.
-// Every call counts towards the top progress line while it is in flight.
+// Every call counts towards the top progress line while it is in flight, except a background one
+// ({ background: true }, such as the notification bell checking in): nobody is waiting on it.
 export function api(path, options) {
-  return track(request(path, options));
+  return options?.background ? request(path, options) : track(request(path, options));
 }
 
 async function request(path, { method = 'GET', body } = {}) {

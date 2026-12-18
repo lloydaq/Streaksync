@@ -8,7 +8,8 @@ import { useToast } from '../context/ToastContext.jsx';
   if the server says no, it flips back and a toast says why. "Following" reads as a quiet
   secondary button, and pressing it again unfollows (on a computer it says "Unfollow" on hover).
 */
-export default function FollowButton({ login, name, following, onChange, size = 'md' }) {
+// followLabel replaces "Follow" when not following yet, e.g. "Follow back" on a notification.
+export default function FollowButton({ login, name, following, onChange, size = 'md', followLabel = 'Follow' }) {
   const showToast = useToast();
   const [busy, setBusy] = useState(false);
   const small = size === 'sm';
@@ -29,7 +30,7 @@ export default function FollowButton({ login, name, following, onChange, size = 
     }
   }
 
-  const label = `${following ? 'Unfollow' : 'Follow'} ${name || login}`;
+  const label = `${following ? 'Unfollow' : followLabel} ${name || login}`;
   return (
     <button
       type="button"
@@ -47,7 +48,7 @@ export default function FollowButton({ login, name, following, onChange, size = 
         </>
       ) : (
         <>
-          <UserPlus size={small ? 13 : 15} aria-hidden /> Follow
+          <UserPlus size={small ? 13 : 15} aria-hidden /> {followLabel}
         </>
       )}
     </button>
