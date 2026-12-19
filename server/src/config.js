@@ -27,6 +27,9 @@ export const config = Object.freeze({
   port: Number(env.PORT) || 3000,
   mongoUri: env.MONGODB_URI,
   dbName: env.DB_NAME || 'streaksync',
+  // Optional, e.g. "1.1.1.1,8.8.8.8". For machines where Node cannot resolve the
+  // mongodb+srv record with the system DNS (querySrv ECONNREFUSED).
+  dnsServers: env.DNS_SERVERS ? env.DNS_SERVERS.split(',').map((s) => s.trim()).filter(Boolean) : [],
   jwtSecret: env.JWT_SECRET || 'test-secret-test-secret-test-secret-123',
   appOrigin: env.APP_ORIGIN || 'http://localhost:5173',
   github: {
