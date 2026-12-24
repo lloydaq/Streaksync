@@ -114,7 +114,7 @@ export default function ChallengesPage() {
             </ul>
           </section>
         </aside>
-        <div className="min-w-0 space-y-5 xl:order-1">
+        <div className="@container min-w-0 space-y-5 xl:order-1">
         <div className="flex gap-6 border-b border-line" role="tablist" aria-label="Filter by status">
           {TABS.map((t) => {
             const on = status === t.value;
@@ -140,7 +140,7 @@ export default function ChallengesPage() {
           </EmptyState>
         ) : (
           <div className="panel p-2">
-            <div className="hidden grid-cols-[minmax(0,1fr)_130px_70px_160px_90px_16px] gap-5 px-4 pb-2 pt-3 text-xs text-faint lg:grid" aria-hidden>
+            <div className="hidden grid-cols-[minmax(0,1fr)_130px_70px_160px_90px_16px] gap-5 px-4 pb-2 pt-3 text-xs text-faint @3xl:grid" aria-hidden>
               <span>Challenge</span><span>Dates</span><span className="text-right">Members</span><span>Your progress</span><span>Status</span><span />
             </div>
             <ul>
@@ -150,28 +150,28 @@ export default function ChallengesPage() {
                   <li key={c.id}>
                     <Link
                       to={`/challenges/${c.id}`}
-                      className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-2 rounded-2xl px-4 py-4 transition-colors hover:bg-surface-2 lg:grid-cols-[minmax(0,1fr)_130px_70px_160px_90px_16px] lg:gap-5"
+                      className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-2 rounded-2xl px-4 py-4 transition-colors hover:bg-surface-2 @3xl:grid-cols-[minmax(0,1fr)_130px_70px_160px_90px_16px] @3xl:gap-5"
                     >
                       <div className="min-w-0">
                         <p className="truncate font-medium">{c.title}</p>
                         <p className="truncate text-xs text-faint">{c.habitTitle}</p>
                       </div>
-                      <div className="num hidden text-sm lg:block">
+                      <div className="num hidden text-sm @3xl:block">
                         <p>{formatShort(c.startDate)} – {formatShort(c.endDate)}</p>
                         <p className="text-xs text-faint">{whenText(c)}</p>
                       </div>
-                      <p className="num hidden text-right text-sm lg:block">{c.participantCount}</p>
-                      <div className="col-span-2 row-start-2 lg:col-span-1 lg:row-start-auto">
+                      <p className="num hidden text-right text-sm @3xl:block">{c.participantCount}</p>
+                      <div className="col-span-2 row-start-2 @3xl:col-span-1 @3xl:row-start-auto">
                         <div className="num mb-1.5 flex justify-between text-xs text-faint">
-                          <span className="lg:hidden">{whenText(c)} · {c.participantCount} {c.participantCount === 1 ? 'member' : 'members'}</span>
+                          <span className="@3xl:hidden">{whenText(c)} · {c.participantCount} {c.participantCount === 1 ? 'member' : 'members'}</span>
                           <span className="ml-auto"><span className="text-fg">{c.myProgress ?? 0}</span> of {c.durationDays} days</span>
                         </div>
                         <div className="track" role="progressbar" aria-label={`Your progress in ${c.title}`} aria-valuenow={c.myProgress ?? 0} aria-valuemin={0} aria-valuemax={c.durationDays}>
                           <span style={{ width: `${pct}%` }} />
                         </div>
                       </div>
-                      <span className={`pill ${STATUS_PILL[c.status]} justify-self-end lg:justify-self-start`}>{STATUS_TEXT[c.status]}</span>
-                      <ChevronRight size={16} className="hidden text-faint lg:block" aria-hidden />
+                      <span className={`pill ${STATUS_PILL[c.status]} justify-self-end @3xl:justify-self-start`}>{STATUS_TEXT[c.status]}</span>
+                      <ChevronRight size={16} className="hidden text-faint @3xl:block" aria-hidden />
                     </Link>
                   </li>
                 );
