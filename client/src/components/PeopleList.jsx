@@ -32,7 +32,7 @@ export default function PeopleList({ people, onFollowChange, onDismiss, onOpen, 
                   <span className="relative shrink-0">
                     <Avatar user={p} size={40} />
                     {showToday && p.doneToday && (
-                      <span className="absolute -bottom-0.5 -right-0.5 grid size-[18px] place-items-center rounded-full border-2 border-surface bg-accent text-black" aria-hidden>
+                      <span className="absolute -bottom-0.5 -right-0.5 grid size-[18px] place-items-center rounded-full border-2 border-surface bg-accent text-on-accent" aria-hidden>
                         <Check size={10} strokeWidth={3.5} />
                       </span>
                     )}

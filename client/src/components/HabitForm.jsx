@@ -55,7 +55,7 @@ export default function HabitForm({ habit, onSaved, onCancel, lockSchedule = fal
   }
 
   const segment = (active) =>
-    `h-8 rounded-full px-4 text-sm font-medium transition-colors ${active ? 'bg-fg text-black' : 'text-muted hover:text-fg'}`;
+    `h-8 rounded-full px-4 text-sm font-medium transition-colors ${active ? 'bg-fg text-on-fg' : 'text-muted hover:text-fg'}`;
   const kinds = [['daily', 'Every day'], ['weekdays', 'Some days'], ['weekly', 'Times a week']];
 
   return (
@@ -85,7 +85,7 @@ export default function HabitForm({ habit, onSaved, onCancel, lockSchedule = fal
             return (
               <button
                 type="button" key={name} onClick={() => set('icon', name)} aria-label={name} aria-pressed={on}
-                className={`grid size-9 place-items-center rounded-full transition-colors ${on ? 'bg-fg text-black' : 'bg-bg text-muted hover:text-fg'}`}
+                className={`grid size-9 place-items-center rounded-full transition-colors ${on ? 'bg-fg text-on-fg' : 'bg-bg text-muted hover:text-fg'}`}
               >
                 <Icon size={16} />
               </button>

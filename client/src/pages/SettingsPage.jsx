@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Link } from 'react-router';
-import { Copy, ExternalLink } from 'lucide-react';
+import { Copy, ExternalLink, Monitor, Moon, Sun } from 'lucide-react';
+import { useTheme } from '../lib/theme.js';
 import { useAuth } from '../context/AuthContext.jsx';
 import { useToast } from '../context/ToastContext.jsx';
 import { api } from '../lib/api.js';
@@ -18,6 +19,32 @@ function Section({ id, title, description, children }) {
       </div>
       <div className="panel">{children}</div>
     </section>
+  );
+}
+
+const THEMES = [
+  ['light', 'Light', Sun],
+  ['dark', 'Dark', Moon],
+  ['system', 'System', Monitor],
+];
+
+// Three radio buttons drawn as cards, so arrow keys and screen readers work without extra code.
+function ThemePicker() {
+  const { choice, setTheme } = useTheme();
+  return (
+    <fieldset>
+      <legend className="sr-only">Theme</legend>
+      <div className="grid grid-cols-3 gap-2">
+        {THEMES.map(([value, label, Icon]) => (
+          <label key={value} className={`flex cursor-pointer flex-col items-center gap-2 rounded-2xl border-2 bg-bg px-2 py-4 text-sm font-medium transition-colors has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-fg ${choice === value ? 'border-fg' : 'border-line text-muted hover:border-control'}`}>
+            <input type="radio" name="theme" value={value} checked={choice === value} onChange={() => setTheme(value)} className="sr-only" />
+            <Icon size={20} aria-hidden />
+            {label}
+          </label>
+        ))}
+      </div>
+      <p className="mt-3 text-sm text-faint">{choice === 'system' ? 'Follows your device.' : 'Saved on this device.'}</p>
+    </fieldset>
   );
 }
 
@@ -87,6 +114,10 @@ export default function SettingsPage() {
         <h1 className="text-xl font-semibold">Settings</h1>
         <p className="mt-1 text-sm text-muted">Signed in as @{user.login}.</p>
       </header>
+
+      <Section id="appearance" title="Appearance" description="Choose a light or dark look, or follow your device.">
+        <ThemePicker />
+      </Section>
 
       <Section id="profile" title="Public profile" description="Share your year heatmap, streaks and badges. Habit names stay private.">
         <div className="flex items-start justify-between gap-4">

@@ -9,7 +9,7 @@ export default function BadgeList({ badges }) {
         const Icon = b.id.startsWith('streak') ? Flame : Trophy;
         return (
           <li key={b.id} className="flex items-center gap-4 rounded-2xl bg-surface-2 p-4">
-            <span className={`grid size-12 shrink-0 place-items-center rounded-full ${b.earned ? 'bg-accent text-black' : 'bg-raised text-faint'}`}>
+            <span className={`grid size-12 shrink-0 place-items-center rounded-full ${b.earned ? 'bg-accent text-on-accent' : 'bg-raised text-faint'}`}>
               <Icon size={20} aria-hidden />
             </span>
             <div className="min-w-0 flex-1">

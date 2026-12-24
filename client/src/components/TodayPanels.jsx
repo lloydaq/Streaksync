@@ -134,7 +134,7 @@ export function NextBadgeCard({ badges, profileHref }) {
       )}
       <div className="mt-4 flex gap-2" aria-hidden>
         {badges.map((b) => (
-          <span key={b.id} title={b.title} className={`grid size-8 place-items-center rounded-full ${b.earned ? 'bg-accent text-black' : 'bg-surface-2 text-raised'}`}>
+          <span key={b.id} title={b.title} className={`grid size-8 place-items-center rounded-full ${b.earned ? 'bg-accent text-on-accent' : 'bg-surface-2 text-raised'}`}>
             {b.id.startsWith('streak') ? <Flame size={14} /> : <Trophy size={14} />}
           </span>
         ))}

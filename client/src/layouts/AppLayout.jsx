@@ -10,6 +10,7 @@ import { Skeleton } from '../components/ui/Skeleton.jsx';
 import { useEveningReminder } from '../lib/reminder.js';
 import { isTyping } from '../lib/keys.js';
 import GlassTabBar from '../components/GlassTabBar.jsx';
+import ThemeToggle from '../components/ThemeToggle.jsx';
 import NotificationBell, { badgeText, bellLabel } from '../components/NotificationBell.jsx';
 import { NotificationsProvider, useNotifications } from '../context/NotificationsContext.jsx';
 
@@ -170,6 +171,7 @@ function Shell({ children }) {
               <p className="truncate text-sm font-medium">{user.name || user.login}</p>
               <p className="truncate text-xs text-faint">@{user.login}</p>
             </div>
+            <ThemeToggle className="h-9" size={16} />
             <button onClick={handleLogout} className="btn btn-icon h-9" aria-label="Sign out" title="Sign out"><LogOut size={16} /></button>
           </div>
         </div>
@@ -184,6 +186,7 @@ function Shell({ children }) {
           <div className="ml-auto flex items-center gap-1">
             <StreakPill />
             <NotificationBell />
+            <ThemeToggle className="size-11" />
             <button onClick={handleLogout} className="btn btn-icon size-11" aria-label="Sign out" title="Sign out"><LogOut size={17} /></button>
           </div>
         </div>

@@ -17,7 +17,7 @@ export default function Avatar({ user, size = 36 }) {
   return (
     <span
       className="inline-grid shrink-0 place-items-center rounded-full font-semibold"
-      style={{ width: size, height: size, fontSize: Math.round(size * 0.38), background: `hsl(${hue} 28% 20%)`, color: `hsl(${hue} 70% 82%)` }}
+      style={{ width: size, height: size, fontSize: Math.round(size * 0.38), background: `hsl(${hue} var(--avatar-bg))`, color: `hsl(${hue} var(--avatar-fg))` }}
       aria-hidden
     >
       {initials}

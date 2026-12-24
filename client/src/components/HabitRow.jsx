@@ -36,7 +36,7 @@ export default function HabitRow({ habit, pending, onToggle, onArchive, reorderi
             disabled={isGithub || pending}
             onChange={(e) => onToggle(habit, e.currentTarget)}
           />
-          <Check size={14} strokeWidth={3} className="pop pointer-events-none absolute hidden text-black peer-checked:block" aria-hidden />
+          <Check size={14} strokeWidth={3} className="pop pointer-events-none absolute hidden text-on-accent peer-checked:block" aria-hidden />
         </span>
       )}
       <Icon size={16} className="hidden shrink-0 text-faint sm:block" aria-hidden />
