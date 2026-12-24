@@ -148,9 +148,12 @@ function Shell({ children }) {
     <div className="min-h-screen bg-bg text-fg">
       {/* Computer: a labelled sidebar on the page ground. */}
       <aside className="fixed inset-y-0 left-0 z-30 hidden w-60 flex-col overflow-y-auto border-r border-rule bg-bg px-4 pb-4 pt-5 lg:flex">
-        <NavLink to="/" className="mb-7 flex items-center gap-2 px-2 text-[15px] font-semibold" aria-label="StreakSync home">
-          <Logo /> StreakSync
-        </NavLink>
+        <div className="mb-7 flex items-center justify-between gap-2">
+          <NavLink to="/" className="flex items-center gap-2 px-2 text-[15px] font-semibold" aria-label="StreakSync home">
+            <Logo /> StreakSync
+          </NavLink>
+          <ThemeToggle size={16} />
+        </div>
         <nav className="flex flex-col gap-0.5" aria-label="Main">
           {NAV.map(({ to, label, icon: Icon, end, badge }) => (
             <NavLink key={to} to={to} end={end} className={sideLink} aria-label={badge ? bellLabel(unread) : undefined}>
@@ -171,7 +174,6 @@ function Shell({ children }) {
               <p className="truncate text-sm font-medium">{user.name || user.login}</p>
               <p className="truncate text-xs text-faint">@{user.login}</p>
             </div>
-            <ThemeToggle className="h-9" size={16} />
             <button onClick={handleLogout} className="btn btn-icon h-9" aria-label="Sign out" title="Sign out"><LogOut size={16} /></button>
           </div>
         </div>
