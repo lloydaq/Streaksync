@@ -1,7 +1,12 @@
 // One MongoClient for the whole process (Module 5: MongoDB Node.js driver).
 // The driver keeps a pool of connections inside the client, so we create it once and share it.
+import dns from 'node:dns';
 import { MongoClient } from 'mongodb';
 import { config } from './config.js';
+
+// Node on Windows can end up with no usable DNS server (it falls back to 127.0.0.1 when the
+// router only advertises an IPv6 link-local one), which breaks the SRV lookup mongodb+srv needs.
+if (config.dnsServers.length) dns.setServers(config.dnsServers);
 
 let client;
 let db;
